@@ -1983,7 +1983,7 @@
         l.textContent = l.getAttribute(level >= 1 ? "data-l1" : "data-l0");
         v.textContent = v.getAttribute(level >= 1 ? "data-v1" : "data-v0");
         // On phones, 7+ digit numbers read better compact ("36.3B toks") even when they fit.
-        if (level >= 1 && /\d{1,3}(,\d{3}){2,}/.test(v.textContent)) v.textContent = v.getAttribute("data-v2");
+        if (level >= 1 && /\d,\d\d\d,\d\d\d/.test(v.textContent)) v.textContent = v.getAttribute("data-v2");
         if (!fits(line) && level >= 2) v.textContent = v.getAttribute("data-v2");
         if (!fits(line)) all = false;
       });
