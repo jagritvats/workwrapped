@@ -237,6 +237,39 @@ mod tests {
     }
 
     #[test]
+    fn controls_guide_lives_in_an_info_popover_and_short_screens_get_a_side_rail() {
+        // The always-visible shortcut line is gone: the guide is an (i) popover in the control bar.
+        assert!(!STORY_TEMPLATE.contains("class=\"kbd-hint\""));
+        for needle in [
+            r#"id="btnInfo""#,
+            r#"aria-controls="infoPop""#,
+            r#"aria-haspopup="dialog""#,
+            r#"id="infoPop" class="popover info-pop" role="dialog" aria-labelledby="infoTitle" tabindex="-1""#,
+            "<kbd>Space</kbd>",
+            "<kbd>M</kbd>",
+            r#"id="infoRepo""#,
+        ] {
+            assert!(
+                STORY_TEMPLATE.contains(needle),
+                "info popover lost {needle}"
+            );
+        }
+        let set_info = js_fn_body("setInfo");
+        assert!(set_info.contains("btnInfo.setAttribute(\"aria-expanded\""));
+        assert!(set_info.contains("infoPop.focus("));
+        assert!(set_info.contains("btnInfo.focus("));
+        // Esc closes it and hands focus back to the (i) button.
+        assert!(STORY_TEMPLATE.contains(
+            r#"if (e.key === "Escape") { setPopover(false); setInfo(false, true); return; }"#
+        ));
+        // Short-but-wide viewports (13" laptop browser windows) put the controls in a side rail
+        // so the card gets the height; a tighter tier for very short windows.
+        assert!(STORY_TEMPLATE.contains("@media (min-width: 700px) and (max-height: 900px) {"));
+        assert!(STORY_TEMPLATE.contains("@media (min-width: 700px) and (max-height: 680px) {"));
+        assert!(STORY_TEMPLATE.contains("width: min(430px, calc((100dvh - 24px) * 0.5625));"));
+    }
+
+    #[test]
     fn escapes_closing_script_tags_and_line_separators() {
         let report = sample_report_with_hazards();
         let html = render_html(&report);

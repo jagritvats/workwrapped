@@ -1,6 +1,6 @@
 [package]
 name = "workwrapped"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2021"
 description = "100% local, zero-cloud 2026 Year Wrapped across your laptop, coding agents, dev graveyard, and hardware torture logs"
 license = "MIT"
