@@ -218,7 +218,10 @@ mod tests {
         let keep = panel
             .find("<button type=\"button\" class=\"quiet-link post-keep\" data-act=\"keep\">Keep unlisted</button>")
             .expect("tertiary keep-unlisted text link");
-        assert!(gh < anon && anon < keep, "order: GitHub, anonymous, keep unlisted");
+        assert!(
+            gh < anon && anon < keep,
+            "order: GitHub, anonymous, keep unlisted"
+        );
         assert!(panel.contains("data-act=\"listanon\""));
         assert!(panel.contains("On the board anonymously"));
         assert!(panel.contains("data-act=\"unlistanon\""));
