@@ -79,6 +79,10 @@ The smoke test checks these:
 - Claim links show the "not configured" page when there are no OAuth secrets.
 - A simulated claim works through `POST /__test/claim`. That route only exists when
   `ENABLE_TEST_ROUTES=1` and never calls GitHub.
+- The confirmation page (`GET /__test/pending`, test-only, renders what the OAuth callback
+  would) lists nothing until the form is POSTed with its CSRF token, and works once.
+- Past the daily image byte budget a card is still created, with the default image.
+- Worker responses send HSTS; `/demo/` and `/favicon.svg` get the `public/_headers` headers.
 - A card can't be claimed by a second account.
 - A GitHub user gets one listed card per year.
 - Unlist and delete need the delete token.
@@ -121,8 +125,14 @@ because the deck is usually opened from `file://`. No credentials or cookies are
   stored under older, looser rules shows only whitelisted data.
 - `og_png` is optional. It's ignored unless it is a PNG of exactly 1200×630 and at most
   400 KB. Text, EXIF and unknown chunks are removed before it's stored.
-- Each hashed IP can create `RATE_LIMIT_CARDS_PER_HOUR` cards per hour (default 20). Over
-  that you get a 429.
+- Each network can create `RATE_LIMIT_CARDS_PER_HOUR` cards per hour (default 20). A network
+  is one IPv4 address or one IPv6 /64. Over that you get a 429.
+- Global daily budgets (UTC day, both wrangler vars): past `GLOBAL_CARDS_PER_DAY` (default
+  20,000) new cards get a 503 with a friendly `error` and `Retry-After`; past
+  `GLOBAL_OG_BYTES_PER_DAY` (default 300 MiB) of stored images, cards are still created but
+  get the default OG image (`"og_image": "default"`).
+- Cards nobody claims with GitHub are deleted 30 days after they're created (daily cron,
+  `scheduled()` in `src/index.js`). Claimed cards stay until their owner deletes them.
 
 Response `201`:
 
@@ -158,7 +168,9 @@ Returns the board as JSON: claimed cards only, plus the archetype counts.
 | `GET /c/:id` | The receipt-style card page, with OG/Twitter meta. `noindex` until the card is claimed and listed. |
 | `GET /c/:id/og.png` | The social image: the uploaded PNG if there is one, else `public/default-og.png`. |
 | `GET /auth/github?card=&token=` | Starts a claim. Checks the token, sets a signed HttpOnly state cookie and redirects to GitHub. |
-| `GET /auth/github/callback` | Checks the state, exchanges the code, reads the GitHub `login`, `id` and `avatar_url`, lists the card, then redirects to `/c/:id?claimed=1`. |
+| `GET /auth/github/callback` | Checks the state, exchanges the code, reads the GitHub `login`, `id` and `avatar_url`, and shows a confirmation page ("Put this card on the board as @login?"). Nothing is claimed yet. |
+| `POST /auth/github/confirm` | The confirmation form. Needs the pending-claim cookie, its CSRF token and a same-origin request. Lists the card, then redirects to `/c/:id?claimed=1`. |
+| `GET /auth/github/cancel` | Drops the pending claim and goes back to the card. |
 
 ## The OG image
 
@@ -182,20 +194,36 @@ and images are capped at 400 KB. To use R2 later instead, swap `getImage`/`inser
 
 ## Security and privacy
 
-- **No raw IPs are stored.** Rate-limit keys are `HMAC(APP_SECRET, scope|ip|hour)`. Rows
-  expire after an hour and are cleaned up on each write.
+- **No raw IPs are stored.** Rate-limit keys are `HMAC(APP_SECRET, scope|network|hour)`
+  (network = IPv4 address or IPv6 /64). Rows expire after an hour and are cleaned up on
+  each write.
 - **Escaping and CSP.** Everything is escaped on output. HTML pages send a strict CSP:
   - `default-src 'none'`
   - scripts and `<style>` only with a per-response nonce
   - images only from self and `avatars.githubusercontent.com`
   - `frame-ancestors 'none'`
 
-  They also send `nosniff`, a referrer policy and a permissions policy. There are no
-  third-party scripts or fonts.
+  They also send `nosniff`, a referrer policy and a permissions policy. Every Worker
+  response sends `Strict-Transport-Security: max-age=31536000; includeSubDomains`. There
+  are no third-party scripts or fonts.
+- **Static files** (`/demo/`, `/default-og.png`, `/favicon.svg`) get their headers from
+  `public/_headers`: `nosniff`, `Referrer-Policy: no-referrer`, HSTS, and a CSP for the demo
+  deck (`default-src 'none'`, inline script/style allowed there only, `img-src data: blob:`,
+  `connect-src https://wrapped.crossroom.dev`).
+- Cloudflare Web Analytics, if turned on for the zone, injects
+  `static.cloudflareinsights.com/beacon.min.js`. The CSP blocks it on purpose (one console
+  error); turn the zone setting off rather than loosening the CSP.
 - **Cards are re-validated when they're read**, not only when they're written.
 - **OAuth.** The state is random and the cookie is HMAC-signed, HttpOnly, SameSite=Lax,
   limited to `/auth/github` and valid for 10 minutes. No scope is requested, so the app gets
   only public profile data. The GitHub access token is never stored.
+- **Claims need a confirmation click.** Someone could send you their claim link, and if
+  you've authorized the app before, GitHub redirects straight back. So the callback doesn't
+  claim anything. It stores the pending claim (card, token, GitHub user) in an HMAC-signed
+  cookie (HttpOnly, Secure, SameSite=Strict, `/auth/github`, 10 minutes) and shows "Put this
+  card on the board as @login?" with a preview. The form's CSRF token is
+  `HMAC(APP_SECRET, nonce from that cookie)`, the POST must be same-origin, and each
+  confirmation works once.
 - **Claims.** A card that's already claimed can't be claimed by a different GitHub account.
   Claiming a new card for the same year unlists the old one in the same transaction, and a
   partial unique index enforces one listed card per user per year.

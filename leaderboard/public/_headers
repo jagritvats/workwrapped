@@ -1,0 +1,17 @@
+# Headers for static assets (the Worker sets its own on everything it renders).
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+# The demo deck is one self-contained HTML file with an inline script and styles.
+/demo/*
+  Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://wrapped.crossroom.dev; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+
+/favicon.svg
+  Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'
+
+/default-og.png
+  Content-Security-Policy: default-src 'none'

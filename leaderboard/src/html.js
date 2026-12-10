@@ -275,6 +275,18 @@ background:linear-gradient(-45deg,transparent 10px,#f4f1e8 0) 0 0/20px 14px repe
 .msg{max-width:560px;margin:40px auto;text-align:center}
 .msg .big{font-size:72px}
 .msg h1{font:900 clamp(28px,6vw,44px)/1.05 var(--display);margin:8px 0 12px}
+.confirm h1{font-size:clamp(24px,5vw,36px)}
+.cf-card{display:grid;gap:12px;justify-items:center;margin:18px auto;padding:20px;max-width:420px;border:1px solid var(--border);border-radius:22px;background:var(--panel)}
+.cf-who{display:flex;align-items:center;gap:10px;font-size:17px}
+.cf-who img,.cf-who .av{width:48px;height:48px;border-radius:50%}
+.cf-arch{display:flex;align-items:center;gap:10px;font:900 20px/1.15 var(--display)}
+.cf-emoji{font-size:40px}
+.cf-score b{display:block;font:900 40px/1 var(--display);color:var(--accent)}
+.cf-score span{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.cf-link{font-size:14px}
+.cf-note{font-size:14px;margin:10px auto;max-width:460px}
+.cf-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.cf-actions .btn{font-size:15px;padding:12px 20px}
 @media (max-width:520px){
  .row{grid-template-columns:30px 38px 1fr auto;gap:10px;padding:10px 12px}
  .av{width:38px;height:38px}.rank{font-size:18px}.row.top1 .rank{font-size:22px}

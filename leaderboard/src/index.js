@@ -1,12 +1,20 @@
 // @ts-check
 // WorkWrapped leaderboard Worker: share cards, OG images, GitHub-claimed public board.
 
+import { CLAIM_COOKIE, CLAIM_TTL, checkCsrf, createPendingClaim, readPendingClaim, sameOriginPost } from "./claim.js";
 import { CATEGORIES, MAX_BODY_BYTES, MAX_YEAR, MIN_YEAR } from "./config.js";
 import { appSecret, hmacHex, randomId, randomToken, safeEqual, sha256Hex, sign, unsign } from "./crypto.js";
-import { claimCard, deleteCard, getCard, getImage, hitRateLimit, insertCard, leaderboard, unlistCard } from "./db.js";
+import {
+  claimCard, deleteCard, getCard, getImage, hitRateLimit, insertCard, leaderboard, listedCardOf, purgeUnclaimed,
+  reserveQuota, unlistCard,
+} from "./db.js";
 import { authorizeUrl, fetchGithubUser, oauthConfigured, parseGithubUser } from "./github.js";
 import { htmlHeaders, newNonce } from "./html.js";
-import { cardPage, homePage, messagePage } from "./pages.js";
+import {
+  DEFAULT_CARDS_PER_HOUR, DEFAULT_GLOBAL_CARDS_PER_DAY, DEFAULT_GLOBAL_OG_BYTES_PER_DAY, UNCLAIMED_TTL_DAYS, intVar,
+  rateSubject, utcDay,
+} from "./limits.js";
+import { cardPage, confirmClaimPage, homePage, messagePage } from "./pages.js";
 import { decodeOgPng } from "./png.js";
 import { parseCreateBody, validateCard } from "./validate.js";
 
@@ -16,6 +24,7 @@ const ID_RE = /^[2-9a-km-np-zA-HJ-NP-Z]{12}$/;
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 const STATE_COOKIE = "ww_oauth";
 const STATE_TTL = 600;
+const HSTS = "max-age=31536000; includeSubDomains";
 
 const CORS = {
   "access-control-allow-origin": "*", // includes `Origin: null` (deck opened from file://); no credentials
@@ -27,16 +36,39 @@ const CORS = {
 export default {
   /** @param {Request} request @param {Env} env @param {ExecutionContext} ctx */
   async fetch(request, env, ctx) {
+    let res;
     try {
-      return await route(request, env, ctx);
+      res = await route(request, env, ctx);
     } catch (err) {
       console.error("unhandled", err instanceof Error ? err.stack : err);
       const url = new URL(request.url);
-      if (url.pathname.startsWith("/api/")) return json({ error: "internal error" }, 500);
-      return htmlMessage(500, "💥", "Something broke", "Try again in a moment.");
+      res = url.pathname.startsWith("/api/") ? json({ error: "internal error" }, 500) : htmlMessage(500, "💥", "Something broke", "Try again in a moment.");
     }
+    return withHsts(res);
+  },
+
+  /** Daily cron (wrangler.jsonc triggers): drop unclaimed cards past their TTL. */
+  /** @param {ScheduledController} _controller @param {Env} env @param {ExecutionContext} ctx */
+  async scheduled(_controller, env, ctx) {
+    const cutoff = Math.floor(Date.now() / 1000) - UNCLAIMED_TTL_DAYS * 86400;
+    ctx.waitUntil(
+      purgeUnclaimed(env, cutoff).then((n) => console.log(`purged ${n} unclaimed card(s) older than ${UNCLAIMED_TTL_DAYS} days`))
+    );
   },
 };
+
+/** @param {Response} res */
+function withHsts(res) {
+  try {
+    res.headers.set("strict-transport-security", HSTS);
+    return res;
+  } catch {
+    // Immutable headers (e.g. a passed-through fetch response): copy.
+    const out = new Response(res.body, res);
+    out.headers.set("strict-transport-security", HSTS);
+    return out;
+  }
+}
 
 /** @param {Request} req @param {Env} env @param {ExecutionContext} ctx */
 async function route(req, env, ctx) {
@@ -58,9 +90,14 @@ async function route(req, env, ctx) {
     if ((m = path.match(/^\/c\/([^/]+)\/og\.png$/))) return ogImage(env, url, m[1]);
     if (path === "/auth/github") return authStart(req, env, url);
     if (path === "/auth/github/callback") return authCallback(req, env, url);
+    if (path === "/auth/github/cancel") return authCancel(req, env, url);
   }
+  if (path === "/auth/github/confirm" && method === "POST") return authConfirm(req, env, url);
 
-  if (path === "/__test/claim" && method === "POST" && env.ENABLE_TEST_ROUTES === "1") return testClaim(req, env);
+  if (env.ENABLE_TEST_ROUTES === "1") {
+    if (path === "/__test/claim" && method === "POST") return testClaim(req, env);
+    if (path === "/__test/pending" && method === "GET") return testPending(env, url);
+  }
 
   if (path.startsWith("/api/")) return json({ error: "not found" }, 404);
   return htmlMessage(404, "🫥", "Nothing here", "That page wandered off. Maybe it was a weekend side project.", "/", "To the leaderboard");
@@ -72,10 +109,10 @@ async function route(req, env, ctx) {
 
 /** @param {Request} req @param {Env} env @param {URL} url */
 async function createCard(req, env, url) {
-  const ip = req.headers.get("cf-connecting-ip") ?? "unknown";
-  const limit = Number(env.RATE_LIMIT_CARDS_PER_HOUR) || 20;
+  const subject = rateSubject(req.headers.get("cf-connecting-ip")); // IPv4 /32, IPv6 /64
+  const limit = intVar(env.RATE_LIMIT_CARDS_PER_HOUR, DEFAULT_CARDS_PER_HOUR);
   const window = Math.floor(Date.now() / 3_600_000);
-  const rlKey = await hmacHex(appSecret(env), `rl|cards|${ip}|${window}`);
+  const rlKey = await hmacHex(appSecret(env), `rl|cards|${subject}|${window}`);
   if (!(await hitRateLimit(env, rlKey, limit, 3600)))
     return json({ error: "rate limited: too many cards from this network, try again later" }, 429, { "retry-after": "3600" });
 
@@ -85,7 +122,19 @@ async function createCard(req, env, url) {
   const parsed = parseCreateBody(text);
   if (!parsed.ok) return json({ error: parsed.error }, 400);
 
-  const png = decodeOgPng(parsed.ogPng); // invalid -> null -> default image
+  // Global daily budgets (UTC day): card count is a hard stop, image bytes degrade to the default image.
+  const { day, secondsLeft } = utcDay();
+  const ttl = secondsLeft + 3600;
+  if (!(await reserveQuota(env, `quota|cards|${day}`, 1, intVar(env.GLOBAL_CARDS_PER_DAY, DEFAULT_GLOBAL_CARDS_PER_DAY), ttl)))
+    return json(
+      { error: "The board is taking a breather: today's card limit is reached. Your deck still works offline; try sharing again tomorrow." },
+      503,
+      { "retry-after": String(secondsLeft) }
+    );
+
+  let png = decodeOgPng(parsed.ogPng); // invalid -> null -> default image
+  if (png && !(await reserveQuota(env, `quota|og_bytes|${day}`, png.byteLength, intVar(env.GLOBAL_OG_BYTES_PER_DAY, DEFAULT_GLOBAL_OG_BYTES_PER_DAY), ttl)))
+    png = null;
   const id = randomId();
   const claimToken = randomToken();
   const deleteToken = randomToken();
@@ -243,9 +292,9 @@ async function authStart(req, env, url) {
 
   const cardId = url.searchParams.get("card") ?? "";
   const token = url.searchParams.get("token") ?? "";
-  const ip = req.headers.get("cf-connecting-ip") ?? "unknown";
+  const subject = rateSubject(req.headers.get("cf-connecting-ip"));
   const window = Math.floor(Date.now() / 3_600_000);
-  if (!(await hitRateLimit(env, await hmacHex(appSecret(env), `rl|claim|${ip}|${window}`), 30, 3600)))
+  if (!(await hitRateLimit(env, await hmacHex(appSecret(env), `rl|claim|${subject}|${window}`), 30, 3600)))
     return htmlMessage(429, "🐢", "Slow down", "Too many claim attempts. Try again in an hour.");
 
   const row = ID_RE.test(cardId) && TOKEN_RE.test(token) ? await getCard(env, cardId) : null;
@@ -288,22 +337,93 @@ async function authCallback(req, env, url) {
     return htmlMessage(502, "🙈", "GitHub didn't answer", "We couldn't confirm your GitHub account. Try the claim link again.", cardLink(cardId), "Back to your card", clear);
   }
 
-  const result = await doClaim(env, cardId, String(st.t), gh);
-  if (result !== "ok") return htmlMessage(result === "taken" ? 409 : 400, "🔒", result === "taken" ? "Already claimed" : "Claim link not valid", result === "taken" ? "This card is already claimed by another GitHub account." : "This link doesn't match a card.", cardLink(cardId), "View card", clear);
-  return new Response(null, { status: 302, headers: { location: `/c/${cardId}?claimed=1`, ...clear } });
+  // Nothing is claimed here: the user confirms on our page first (forced-claim / login CSRF).
+  return pendingClaimPage(env, url, cardId, String(st.t), gh, stateCookie(url, "", 0));
 }
 
 /**
- * Shared by the OAuth callback and the test-only route.
+ * Validates the claim, stores it in the signed pending-claim cookie and renders the
+ * confirmation page. Shared by the OAuth callback and the test-only route.
+ * @param {Env} env @param {URL} url @param {string} cardId @param {string} token
+ * @param {{ id: number, login: string, avatar: string }} gh @param {string} [clearState] Set-Cookie clearing ww_oauth
+ */
+async function pendingClaimPage(env, url, cardId, token, gh, clearState) {
+  const extra = clearState ? { "set-cookie": clearState } : {};
+  const check = await checkClaim(env, cardId, token, gh);
+  if (check.result !== "ok") return claimError(check.result, cardId, extra);
+  const row = /** @type {import("./db.js").CardRow} */ (check.row);
+  const v = validateCard(JSON.parse(row.payload));
+  if (!v.ok) return htmlMessage(410, "🧹", "Card retired", "This card no longer passes validation.", "/", "To the leaderboard", extra);
+
+  const secret = appSecret(env);
+  const { cookie, csrf } = await createPendingClaim(secret, { card: cardId, token, gh });
+  const replaces = await listedCardOf(env, gh.id, row.year, row.id);
+  const nonce = newNonce();
+  // The callback URL carries the OAuth code/state: never send it cross-origin as a Referer.
+  const headers = new Headers(htmlHeaders(nonce, { "cache-control": "no-store", "referrer-policy": "same-origin" }));
+  if (clearState) headers.append("set-cookie", clearState);
+  headers.append("set-cookie", claimCookie(url, cookie, CLAIM_TTL));
+  return new Response(confirmClaimPage({ nonce, row, card: v.card, gh, csrf, replaces }), { headers });
+}
+
+/** POST /auth/github/confirm: the only place a GitHub claim is written. */
+async function authConfirm(/** @type {Request} */ req, /** @type {Env} */ env, /** @type {URL} */ url) {
+  const clear = { "set-cookie": claimCookie(url, "", 0), "cache-control": "no-store" };
+  if (!sameOriginPost(req, [url.origin, publicOrigin(env, url)]))
+    return htmlMessage(403, "🛑", "Couldn't confirm", "That request didn't come from this site. Open your claim link again.", "/", "To the leaderboard");
+  const secret = appSecret(env);
+  const pending = await readPendingClaim(secret, readCookie(req, CLAIM_COOKIE));
+  if (!pending)
+    return htmlMessage(400, "⏱️", "Confirmation expired", "The confirmation took too long or was already used. Open the claim link again.", "/", "To the leaderboard", clear);
+  const form = new URLSearchParams((await readLimited(req, 2048)) ?? "");
+  if (!(await checkCsrf(secret, pending, form.get("csrf"))))
+    return htmlMessage(403, "🛑", "Couldn't confirm", "That confirmation didn't match. Open the claim link again.", cardLink(pending.c), "Back to your card", clear);
+  // Single use: the nonce is burned in the rate-limit table for the cookie's lifetime.
+  if (!(await hitRateLimit(env, await hmacHex(secret, `once|claim|${pending.n}`), 1, CLAIM_TTL + 60)))
+    return htmlMessage(400, "⏱️", "Confirmation expired", "This confirmation was already used. Open the claim link again.", cardLink(pending.c), "Back to your card", clear);
+
+  const check = await checkClaim(env, pending.c, pending.t, pending.gh);
+  if (check.result !== "ok") return claimError(check.result, pending.c, clear);
+  await claimCard(env, /** @type {import("./db.js").CardRow} */ (check.row), pending.gh);
+  return new Response(null, { status: 303, headers: { location: `/c/${pending.c}?claimed=1`, ...clear } });
+}
+
+/** GET /auth/github/cancel: drop the pending claim, back to the card. */
+async function authCancel(/** @type {Request} */ req, /** @type {Env} */ env, /** @type {URL} */ url) {
+  const pending = await readPendingClaim(appSecret(env), readCookie(req, CLAIM_COOKIE));
+  return new Response(null, {
+    status: 303,
+    headers: { location: cardLink(pending?.c ?? null), "set-cookie": claimCookie(url, "", 0), "cache-control": "no-store" },
+  });
+}
+
+/** @param {"invalid" | "taken"} result @param {string} cardId @param {Record<string, string>} extra */
+function claimError(result, cardId, extra) {
+  return result === "taken"
+    ? htmlMessage(409, "🔒", "Already claimed", "This card is already claimed by another GitHub account.", cardLink(cardId), "View card", extra)
+    : htmlMessage(400, "🔒", "Claim link not valid", "This link doesn't match a card.", cardLink(cardId), "View card", extra);
+}
+
+/**
+ * @param {Env} env @param {string} cardId @param {string} token @param {{ id: number }} gh
+ * @returns {Promise<{ result: "ok" | "invalid" | "taken", row?: import("./db.js").CardRow }>}
+ */
+async function checkClaim(env, cardId, token, gh) {
+  const row = ID_RE.test(cardId) && TOKEN_RE.test(token) ? await getCard(env, cardId) : null;
+  if (!row || !safeEqual(await sha256Hex(token), row.claim_hash)) return { result: "invalid" };
+  if (row.gh_id && row.gh_id !== gh.id) return { result: "taken" };
+  return { result: "ok", row };
+}
+
+/**
+ * Direct claim, test-only route.
  * @param {Env} env @param {string} cardId @param {string} token @param {{ id: number, login: string, avatar: string }} gh
  * @returns {Promise<"ok" | "invalid" | "taken">}
  */
 async function doClaim(env, cardId, token, gh) {
-  const row = ID_RE.test(cardId) && TOKEN_RE.test(token) ? await getCard(env, cardId) : null;
-  if (!row || !safeEqual(await sha256Hex(token), row.claim_hash)) return "invalid";
-  if (row.gh_id && row.gh_id !== gh.id) return "taken";
-  await claimCard(env, row, gh);
-  return "ok";
+  const check = await checkClaim(env, cardId, token, gh);
+  if (check.result === "ok") await claimCard(env, /** @type {import("./db.js").CardRow} */ (check.row), gh);
+  return check.result;
 }
 
 /** Test-only (ENABLE_TEST_ROUTES=1): claim without GitHub. Never enable in production. */
@@ -312,6 +432,13 @@ async function testClaim(/** @type {Request} */ req, /** @type {Env} */ env) {
   const gh = parseGithubUser({ id: b.gh_id, login: b.login, avatar_url: b.avatar_url ?? "" });
   const r = await doClaim(env, String(b.card), String(b.token), gh);
   return json({ result: r }, r === "ok" ? 200 : 400);
+}
+
+/** Test-only: what the OAuth callback renders after a successful GitHub sign-in. */
+async function testPending(/** @type {Env} */ env, /** @type {URL} */ url) {
+  const q = url.searchParams;
+  const gh = parseGithubUser({ id: Number(q.get("gh_id")), login: q.get("login"), avatar_url: q.get("avatar_url") ?? "" });
+  return pendingClaimPage(env, url, q.get("card") ?? "", q.get("token") ?? "", gh);
 }
 
 // ---------------------------------------------------------------------------
@@ -394,5 +521,13 @@ function readCookie(req, name) {
 /** @param {URL} url @param {string} value @param {number} maxAge */
 function stateCookie(url, value, maxAge) {
   const secure = url.protocol === "https:" ? "; Secure" : "";
+  // Lax: it must survive the top-level redirect back from github.com.
   return `${STATE_COOKIE}=${value}; Path=/auth/github; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+}
+
+/** @param {URL} url @param {string} value @param {number} maxAge */
+function claimCookie(url, value, maxAge) {
+  const secure = url.protocol === "https:" ? "; Secure" : "";
+  // Strict: only ever sent with requests our own pages start (the confirm form).
+  return `${CLAIM_COOKIE}=${value}; Path=/auth/github; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`;
 }

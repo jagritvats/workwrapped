@@ -7,7 +7,8 @@ import { boardColumns } from "./validate.js";
 /**
  * @typedef {{ DB: D1Database, ASSETS?: { fetch: typeof fetch }, APP_SECRET?: string,
  *   GITHUB_CLIENT_ID?: string, GITHUB_CLIENT_SECRET?: string, PUBLIC_ORIGIN?: string,
- *   RATE_LIMIT_CARDS_PER_HOUR?: string, ENABLE_TEST_ROUTES?: string }} Env
+ *   RATE_LIMIT_CARDS_PER_HOUR?: string, GLOBAL_CARDS_PER_DAY?: string, GLOBAL_OG_BYTES_PER_DAY?: string,
+ *   ENABLE_TEST_ROUTES?: string }} Env
  * @typedef {import("./validate.js").Card} Card
  * @typedef {{ id: string, year: number, archetype_title: string, payload: string, created_at: number,
  *   claim_hash: string, delete_hash: string, has_image: number, gh_id: number | null,
@@ -136,4 +137,55 @@ export async function hitRateLimit(env, key, limit, windowSec) {
   ]);
   const count = /** @type {any} */ (res[1].results?.[0])?.count ?? 1;
   return count <= limit;
+}
+
+/**
+ * Atomically adds `amount` to a counter unless that would take it past `cap`. Shares the
+ * rate_limits table (keys here carry no client data). Returns true when the amount was added.
+ * @param {Env} env @param {string} key @param {number} amount @param {number} cap @param {number} windowSec
+ */
+export async function reserveQuota(env, key, amount, cap, windowSec) {
+  if (amount > cap) return false;
+  const row = await env.DB.prepare(
+    `INSERT INTO rate_limits (key, count, expires_at) VALUES (?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET count = count + excluded.count WHERE count + excluded.count <= ?
+     RETURNING count`
+  )
+    .bind(key, amount, now() + windowSec, cap)
+    .first();
+  return !!row;
+}
+
+/**
+ * The user's currently listed card for `year`, other than `exceptId` (the one a new claim replaces).
+ * @param {Env} env @param {number} ghId @param {number} year @param {string} exceptId
+ * @returns {Promise<{ id: string, archetype_title: string } | null>}
+ */
+export async function listedCardOf(env, ghId, year, exceptId) {
+  return env.DB.prepare(`SELECT id, archetype_title FROM cards WHERE gh_id = ? AND year = ? AND listed = 1 AND id != ? LIMIT 1`)
+    .bind(ghId, year, exceptId)
+    .first();
+}
+
+/**
+ * Deletes cards never claimed with GitHub that are older than `cutoff` (unix seconds), plus
+ * expired rate-limit rows. Works in chunks to stay inside D1 per-query limits.
+ * @param {Env} env @param {number} cutoff @param {{ chunk?: number, maxChunks?: number }} [o]
+ * @returns {Promise<number>} cards deleted
+ */
+export async function purgeUnclaimed(env, cutoff, { chunk = 500, maxChunks = 40 } = {}) {
+  // Same deterministic subquery in both statements of one batch (a transaction) -> same rows.
+  const pick = `SELECT id FROM cards WHERE gh_id IS NULL AND created_at < ? ORDER BY created_at, id LIMIT ?`;
+  let total = 0;
+  for (let i = 0; i < maxChunks; i++) {
+    const res = await env.DB.batch([
+      env.DB.prepare(`DELETE FROM card_images WHERE card_id IN (${pick})`).bind(cutoff, chunk),
+      env.DB.prepare(`DELETE FROM cards WHERE id IN (${pick})`).bind(cutoff, chunk),
+    ]);
+    const n = Number(res[1]?.meta?.changes ?? 0);
+    total += n;
+    if (n < chunk) break;
+  }
+  await env.DB.prepare(`DELETE FROM rate_limits WHERE expires_at < ?`).bind(now()).run();
+  return total;
 }

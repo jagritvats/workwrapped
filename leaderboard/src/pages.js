@@ -3,6 +3,7 @@
 
 import { ARCHETYPE_BY_TITLE, ARCHETYPES, BADGE_BY_TITLE, CATEGORIES, GITHUB_AVATAR_PREFIX, PROJECT } from "./config.js";
 import { ctaBlock, html, page, raw, topbar } from "./html.js";
+import { UNCLAIMED_TTL_DAYS } from "./limits.js";
 import { ICONS, buildIntent, cardCaption } from "./share.js";
 
 /** @typedef {import("./validate.js").Card} Card */
@@ -102,6 +103,7 @@ ${claimed && row.listed ? "" : raw('<meta name="robots" content="noindex">')}
     </footer>
   </article>
   ${shareRow({ url, caption: cardCaption(card), ogPath: `/c/${row.id}/og.png`, fileName: `workwrapped-${card.year}-${row.id}.png` })}
+  ${claimed ? "" : html`<p class="soc-sub">Cards not claimed with GitHub are removed ${UNCLAIMED_TTL_DAYS} days after they're shared.</p>`}
   ${ctaBlock()}
 </main>`;
 
@@ -249,4 +251,38 @@ export function messagePage(p) {
   ${p.linkHref ? html`<p><a class="btn primary" href="${p.linkHref}">${p.linkText ?? "Continue"}</a></p>` : ""}
 </div></main>`;
   return page({ title: `${p.title} · ${PROJECT.name}`, nonce: p.nonce, head: html`<meta name="robots" content="noindex">`, body });
+}
+
+/**
+ * "Put this card on the board as @login?" Shown after GitHub sign-in; nothing is claimed until
+ * the form is POSTed with the CSRF token (see claim.js).
+ * @param {{ nonce: string, row: CardRow, card: Card, gh: { login: string, avatar: string },
+ *   csrf: string, replaces: { id: string, archetype_title: string } | null }} p
+ */
+export function confirmClaimPage({ nonce, row, card, gh, csrf, replaces }) {
+  const avatar = avatarSrc(gh.avatar, 96);
+  const prev = replaces ? ARCHETYPE_BY_TITLE.get(replaces.archetype_title) : null;
+  const body = html`${topbar(html`<a class="pill-link" href="/">Leaderboard &rarr;</a>`)}
+<main id="main" class="wrap"><div class="msg confirm">
+  <p class="kicker">One more step</p>
+  <h1>Put this card on the ${card.year} board as @${gh.login}?</h1>
+  <div class="cf-card">
+    <div class="cf-who">${avatar ? html`<img src="${avatar}" alt="" width="48" height="48">` : html`<span class="av ph" aria-hidden="true">${(gh.login[0] ?? "?").toUpperCase()}</span>`}<b>@${gh.login}</b></div>
+    <div class="cf-arch"><span class="cf-emoji" aria-hidden="true">${card.archetype_emoji}</span><span>${card.archetype_title}</span></div>
+    <div class="cf-score"><b>${card.chaos_score}</b><span>Chaos score /100</span></div>
+    <a class="cf-link" href="/c/${row.id}" target="_blank" rel="noopener">View the full card &#8599;</a>
+  </div>
+  ${
+    replaces
+      ? html`<p class="muted cf-note">This replaces your current ${card.year} card on the board (<a href="/c/${replaces.id}">${prev?.emoji ?? ""} ${prev ? replaces.archetype_title : "card"}</a>). That one stays shareable but leaves the board.</p>`
+      : ""
+  }
+  <p class="muted cf-note">Your GitHub username and avatar will be shown publicly next to this card. Not your card, or not you? Cancel.</p>
+  <form class="cf-actions" method="post" action="/auth/github/confirm">
+    <input type="hidden" name="csrf" value="${csrf}">
+    <button class="btn primary" type="submit">Yes, put it on the board</button>
+    <a class="btn" href="/auth/github/cancel">Cancel</a>
+  </form>
+</div></main>`;
+  return page({ title: `Confirm · ${PROJECT.name}`, nonce, head: html`<meta name="robots" content="noindex">`, body });
 }

@@ -21,6 +21,8 @@ const base = `http://127.0.0.1:${port}`;
 const wranglerBin = join(root, "node_modules", "wrangler", "bin", "wrangler.js");
 const persist = mkdtempSync(join(tmpdir(), "ww-smoke-"));
 const sample = JSON.parse(readFileSync(join(root, "test", "sample-share.json"), "utf8"));
+// Daily image budget for this run: room for exactly one stored test PNG (ogPng() is hoisted).
+const OG_BUDGET = Math.floor(ogPng().length * 1.5);
 
 let failures = 0;
 let passes = 0;
@@ -51,7 +53,7 @@ console.log(`starting wrangler dev on ${base}`);
 const dev = spawn(
   process.execPath,
   [wranglerBin, "dev", "--local", "--ip", "127.0.0.1", "--port", String(port), "--persist-to", persist,
-    "--var", "ENABLE_TEST_ROUTES:1", "--var", "RATE_LIMIT_CARDS_PER_HOUR:12", "--var", "GITHUB_CLIENT_ID:", "--var", "GITHUB_CLIENT_SECRET:", "--var", "PUBLIC_ORIGIN:", "--local-upstream", `127.0.0.1:${port}`,
+    "--var", "ENABLE_TEST_ROUTES:1", "--var", "RATE_LIMIT_CARDS_PER_HOUR:12", "--var", "GITHUB_CLIENT_ID:", "--var", "GITHUB_CLIENT_SECRET:", "--var", "PUBLIC_ORIGIN:", "--var", `GLOBAL_OG_BYTES_PER_DAY:${OG_BUDGET}`, "--local-upstream", `127.0.0.1:${port}`,
     "--show-interactive-dev-session=false"],
   { cwd: root, env: { ...process.env, CI: "1" }, stdio: ["ignore", "pipe", "pipe"] }
 );
@@ -202,6 +204,29 @@ try {
     assert.equal(buf.length, png.length - (12 + "Comment\0C:/Users/someone/secret".length));
   });
 
+  await check("daily image byte budget: next image is dropped, card still created", async () => {
+    const r = await post("/api/cards", { card: sample, og_png: "data:image/png;base64," + png.toString("base64") });
+    const j = await r.json();
+    assert.equal(r.status, 201, JSON.stringify(j));
+    assert.equal(j.og_image, "default");
+    const del = await fetch(`${base}/api/cards/${j.id}`, { method: "DELETE", headers: { authorization: `Bearer ${j.delete_token}` } });
+    assert.equal(del.status, 200);
+  });
+
+  await check("HSTS on Worker responses; static headers from public/_headers", async () => {
+    for (const p of ["/", `/c/${A.id}`, "/api/leaderboard", "/nope"])
+      assert.equal((await fetch(base + p)).headers.get("strict-transport-security"), "max-age=31536000; includeSubDomains", p);
+    const demo = await fetch(base + "/demo/");
+    assert.equal(demo.status, 200);
+    assert.equal(demo.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(demo.headers.get("referrer-policy"), "no-referrer");
+    assert.equal(demo.headers.get("strict-transport-security"), "max-age=31536000; includeSubDomains");
+    assert.match(demo.headers.get("content-security-policy") ?? "", /^default-src 'none'; script-src 'unsafe-inline';.*connect-src https:\/\/wrapped\.crossroom\.dev;/);
+    const fav = await fetch(base + "/favicon.svg");
+    assert.equal(fav.headers.get("x-content-type-options"), "nosniff");
+    assert.match(fav.headers.get("content-security-policy") ?? "", /default-src 'none'/);
+  });
+
   await check("GET /c/:id/og.png falls back to the default PNG", async () => {
     const r = await fetch(`${base}/c/${B.id}/og.png`);
     assert.equal(r.status, 200);
@@ -242,6 +267,34 @@ try {
     assert.ok(t.includes("100%") && t.includes("Serial Weekend Founders"), "archetype strip");
     const card = await text(`/c/${A.id}`);
     assert.ok(card.t.includes("https://github.com/octocat") && !card.t.includes('name="robots"'));
+  });
+
+  await check("claim needs an explicit confirm POST with the CSRF token (single use)", async () => {
+    const r0 = await post("/api/cards", { card: { ...sample, year: 2023 } });
+    const C = await r0.json();
+    assert.equal(r0.status, 201, JSON.stringify(C));
+    const q = new URLSearchParams({ card: C.id, token: tokenOf(C.claim_url), login: "smoke-user", gh_id: "31337" });
+    const pend = await fetch(`${base}/__test/pending?${q}`);
+    const html = await pend.text();
+    assert.equal(pend.status, 200, html.slice(0, 300));
+    assert.ok(html.includes("Put this card on the 2023 board as @smoke-user?"));
+    const sc = pend.headers.getSetCookie().find((c) => c.startsWith("ww_claim="));
+    assert.ok(sc && sc.includes("SameSite=Strict") && sc.includes("HttpOnly") && sc.includes("Path=/auth/github"), sc);
+    const cookie = sc.split(";")[0];
+    const csrf = html.match(/name="csrf" value="([0-9a-f]{64})"/)[1];
+    let j = await (await fetch(`${base}/api/leaderboard?year=2023`)).json();
+    assert.ok(j.categories.every((c) => c.entries.length === 0), "nothing listed before confirm");
+    const send = (body, headers = {}) =>
+      fetch(`${base}/auth/github/confirm`, { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded", cookie, ...headers }, body });
+    assert.equal((await send("csrf=" + "0".repeat(64))).status, 403);
+    assert.equal((await send("csrf=" + csrf, { origin: "https://evil.example" })).status, 403);
+    const ok = await send("csrf=" + csrf, { origin: base });
+    assert.equal(ok.status, 303);
+    assert.equal(ok.headers.get("location"), `/c/${C.id}?claimed=1`);
+    j = await (await fetch(`${base}/api/leaderboard?year=2023`)).json();
+    assert.ok(j.categories.find((c) => c.id === "chaos").entries.some((e) => e.card === C.id && e.login === "smoke-user"));
+    assert.equal((await send("csrf=" + csrf)).status, 400, "replay refused");
+    assert.equal((await fetch(`${base}/api/cards/${C.id}`, { method: "DELETE", headers: { authorization: `Bearer ${C.delete_token}` } })).status, 200);
   });
 
   await check("a card can't be claimed by a second GitHub account", async () => {
