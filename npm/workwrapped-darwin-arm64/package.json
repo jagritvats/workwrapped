@@ -1,6 +1,6 @@
 {
   "name": "workwrapped-darwin-arm64",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "The macOS Apple Silicon binary for workwrapped. Install \"workwrapped\" instead of this package.",
   "keywords": [
     "workwrapped"

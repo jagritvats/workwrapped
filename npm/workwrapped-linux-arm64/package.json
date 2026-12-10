@@ -1,6 +1,6 @@
 {
   "name": "workwrapped-linux-arm64",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "The Linux ARM64 (static musl, works on glibc and Alpine) binary for workwrapped. Install \"workwrapped\" instead of this package.",
   "keywords": [
     "workwrapped"
