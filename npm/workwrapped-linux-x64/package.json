@@ -1,10 +1,14 @@
 {
   "name": "workwrapped-linux-x64",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The Linux x64 (static musl, works on glibc and Alpine) binary for workwrapped. Install \"workwrapped\" instead of this package.",
-  "keywords": ["workwrapped"],
+  "keywords": [
+    "workwrapped"
+  ],
   "homepage": "https://github.com/jagritvats/workwrapped#readme",
-  "bugs": { "url": "https://github.com/jagritvats/workwrapped/issues" },
+  "bugs": {
+    "url": "https://github.com/jagritvats/workwrapped/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/jagritvats/workwrapped.git",
@@ -12,8 +16,14 @@
   },
   "license": "MIT",
   "author": "Jagrit Vats",
-  "os": ["linux"],
-  "cpu": ["x64"],
-  "files": ["bin/workwrapped"],
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "files": [
+    "bin/workwrapped"
+  ],
   "preferUnplugged": true
 }
