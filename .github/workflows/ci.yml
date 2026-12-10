@@ -1,9 +1,10 @@
 name: ci
 
+# Pull requests and manual runs only. Pushes to main don't trigger CI: a release tag
+# already builds and smoke-tests every target, so a push+tag would run everything twice.
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
