@@ -1,0 +1,292 @@
+#!/usr/bin/env node
+// End-to-end smoke test: starts `wrangler dev --local` on a throwaway D1 state dir, exercises
+// the API + pages, simulates a GitHub claim through the test-only route, then stops wrangler.
+//
+//   npm run smoke            # run and clean up
+//   npm run smoke -- --keep  # leave the server running (prints PID) for manual poking
+
+import { spawn, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { deflateSync } from "node:zlib";
+import assert from "node:assert/strict";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const keep = process.argv.includes("--keep");
+const port = Number(process.env.SMOKE_PORT || 8799);
+const base = `http://127.0.0.1:${port}`;
+const wranglerBin = join(root, "node_modules", "wrangler", "bin", "wrangler.js");
+const persist = mkdtempSync(join(tmpdir(), "ww-smoke-"));
+const sample = JSON.parse(readFileSync(join(root, "test", "sample-share.json"), "utf8"));
+
+let failures = 0;
+let passes = 0;
+async function check(name, fn) {
+  try {
+    await fn();
+    passes++;
+    console.log(`  ok   ${name}`);
+  } catch (e) {
+    failures++;
+    console.log(`  FAIL ${name}\n       ${e.message.split("\n").join("\n       ")}`);
+  }
+}
+
+// --- start wrangler ---------------------------------------------------------
+console.log(`applying migrations to ${persist}`);
+const mig = spawnSync(process.execPath, [wranglerBin, "d1", "migrations", "apply", "workwrapped-leaderboard", "--local", "--persist-to", persist], {
+  cwd: root,
+  encoding: "utf8",
+  env: { ...process.env, CI: "1" },
+});
+if (mig.status !== 0) {
+  console.error(mig.stdout, mig.stderr);
+  process.exit(1);
+}
+
+console.log(`starting wrangler dev on ${base}`);
+const dev = spawn(
+  process.execPath,
+  [wranglerBin, "dev", "--local", "--ip", "127.0.0.1", "--port", String(port), "--persist-to", persist,
+    "--var", "ENABLE_TEST_ROUTES:1", "--var", "RATE_LIMIT_CARDS_PER_HOUR:12", "--var", "GITHUB_CLIENT_ID:", "--var", "GITHUB_CLIENT_SECRET:",
+    "--show-interactive-dev-session=false"],
+  { cwd: root, env: { ...process.env, CI: "1" }, stdio: ["ignore", "pipe", "pipe"] }
+);
+let devLog = "";
+dev.stdout.on("data", (d) => (devLog += d));
+dev.stderr.on("data", (d) => (devLog += d));
+
+function stop() {
+  if (keep) {
+    console.log(`\nwrangler dev left running: PID ${dev.pid} at ${base} (state: ${persist})`);
+    return;
+  }
+  if (process.platform === "win32") spawnSync("taskkill", ["/PID", String(dev.pid), "/T", "/F"], { stdio: "ignore" });
+  else dev.kill("SIGTERM");
+  try {
+    rmSync(persist, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  } catch {}
+}
+
+async function waitReady() {
+  const deadline = Date.now() + 90_000;
+  while (Date.now() < deadline) {
+    if (dev.exitCode !== null) throw new Error("wrangler exited early:\n" + devLog);
+    try {
+      const r = await fetch(base + "/");
+      if (r.status === 200) return;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error("wrangler dev did not become ready:\n" + devLog);
+}
+
+// --- helpers ----------------------------------------------------------------
+function crc32(buf) {
+  let crc = 0xffffffff;
+  for (const b of buf) {
+    let c = (crc ^ b) & 0xff;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    crc = (crc >>> 8) ^ c;
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function chunk(type, data) {
+  const out = Buffer.alloc(12 + data.length);
+  out.writeUInt32BE(data.length, 0);
+  out.write(type, 4, "latin1");
+  data.copy(out, 8);
+  out.writeUInt32BE(crc32(out.subarray(4, 8 + data.length)), 8 + data.length);
+  return out;
+}
+function ogPng() {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(1200, 0);
+  ihdr.writeUInt32BE(630, 4);
+  ihdr[8] = 8; ihdr[9] = 2;
+  const rows = Buffer.alloc((1200 * 3 + 1) * 630, 0x22);
+  for (let y = 0; y < 630; y++) rows[y * (1200 * 3 + 1)] = 0;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("tEXt", Buffer.from("Comment\0C:/Users/someone/secret")),
+    chunk("IDAT", deflateSync(rows)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+const post = (path, body, headers = {}) =>
+  fetch(base + path, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
+const text = async (path) => {
+  const r = await fetch(base + path);
+  return { r, t: await r.text() };
+};
+const testClaim = (card, token, login, gh_id) => post("/__test/claim", { card, token, login, gh_id, avatar_url: "" });
+const tokenOf = (claimUrl) => new URL(claimUrl).searchParams.get("token");
+
+// --- run --------------------------------------------------------------------
+try {
+  await waitReady();
+  console.log("server ready\n");
+
+  const png = ogPng();
+  let A; // card with uploaded image
+  let B; // card without image (same user/year as A later)
+
+  await check("CORS preflight allows Origin: null", async () => {
+    const r = await fetch(base + "/api/cards", {
+      method: "OPTIONS",
+      headers: { origin: "null", "access-control-request-method": "POST", "access-control-request-headers": "content-type" },
+    });
+    assert.equal(r.status, 204);
+    assert.equal(r.headers.get("access-control-allow-origin"), "*");
+    assert.equal(r.headers.get("access-control-allow-credentials"), null);
+  });
+
+  await check("POST /api/cards creates a card (with og_png)", async () => {
+    const r = await post("/api/cards", { card: sample, og_png: "data:image/png;base64," + png.toString("base64") }, { origin: "null" });
+    const j = await r.json();
+    assert.equal(r.status, 201, JSON.stringify(j));
+    assert.match(j.id, /^[2-9a-km-np-zA-HJ-NP-Z]{12}$/);
+    assert.equal(j.url, `${base}/c/${j.id}`);
+    assert.ok(j.claim_url.startsWith(`${base}/auth/github?card=${j.id}&token=`));
+    assert.match(j.delete_token, /^[A-Za-z0-9_-]{43}$/);
+    assert.equal(j.og_image, "uploaded");
+    assert.equal(r.headers.get("access-control-allow-origin"), "*");
+    assert.equal(r.headers.get("set-cookie"), null);
+    A = j;
+  });
+
+  await check("POST /api/cards rejects bad payloads (400) and huge bodies (413)", async () => {
+    let r = await post("/api/cards", { card: { ...sample, archetype_title: "Buy followers now" } });
+    assert.equal(r.status, 400);
+    r = await post("/api/cards", { card: { ...sample, schema: 9 } });
+    assert.equal(r.status, 400);
+    r = await post("/api/cards", "{nope");
+    assert.equal(r.status, 400);
+    r = await post("/api/cards", { card: sample, og_png: "x".repeat(700 * 1024) });
+    assert.equal(r.status, 413);
+  });
+
+  await check("bad og_png is ignored, card still created with default image", async () => {
+    const r = await post("/api/cards", { card: { ...sample, chaos_score: 42, archetype_title: "The Corporate Phantom", archetype_emoji: "👻" }, og_png: "data:image/png;base64,iVBORw0KGgo=" });
+    const j = await r.json();
+    assert.equal(r.status, 201);
+    assert.equal(j.og_image, "default");
+    B = j;
+  });
+
+  await check("GET /c/:id renders the card with OG/Twitter meta and CSP", async () => {
+    const { r, t } = await text(`/c/${A.id}`);
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get("content-security-policy") ?? "", /default-src 'none'/);
+    assert.ok(t.includes("The Serial Weekend Founder"));
+    assert.ok(t.includes(`<meta property="og:image" content="${base}/c/${A.id}/og.png">`));
+    assert.ok(t.includes('name="twitter:card" content="summary_large_image"'));
+    assert.ok(t.includes("&#34;You&#39;re absolutely right&#34;"), "label escaped");
+    assert.ok(t.includes('name="robots" content="noindex"'), "unclaimed card is noindex");
+    assert.ok(t.includes("cargo install --git https://github.com/jagritvats/workwrapped"));
+  });
+
+  await check("GET /c/:id/og.png serves the uploaded PNG (metadata stripped)", async () => {
+    const r = await fetch(`${base}/c/${A.id}/og.png`);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get("content-type"), "image/png");
+    const buf = Buffer.from(await r.arrayBuffer());
+    assert.equal(buf.readUInt32BE(16), 1200);
+    assert.equal(buf.readUInt32BE(20), 630);
+    assert.ok(!buf.toString("latin1").includes("secret"));
+    assert.equal(buf.length, png.length - (12 + "Comment\0C:/Users/someone/secret".length));
+  });
+
+  await check("GET /c/:id/og.png falls back to the default PNG", async () => {
+    const r = await fetch(`${base}/c/${B.id}/og.png`);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get("content-type"), "image/png");
+    const buf = Buffer.from(await r.arrayBuffer());
+    assert.equal(buf.length, readFileSync(join(root, "public", "default-og.png")).length);
+  });
+
+  await check("unknown card -> 404", async () => {
+    assert.equal((await fetch(`${base}/c/zzzzzzzzzzzz`)).status, 404);
+    assert.equal((await fetch(`${base}/c/zzzzzzzzzzzz/og.png`)).status, 404);
+  });
+
+  await check("leaderboard excludes unclaimed cards", async () => {
+    const { r, t } = await text("/?year=2026");
+    assert.equal(r.status, 200);
+    assert.ok(!t.includes(A.id) && !t.includes(B.id));
+    const j = await (await fetch(`${base}/api/leaderboard?year=2026`)).json();
+    assert.ok(j.categories.every((c) => c.entries.length === 0));
+  });
+
+  await check("claim link without OAuth secrets shows 'not configured' page", async () => {
+    const { r, t } = await text(`/auth/github?card=${A.id}&token=${tokenOf(A.claim_url)}`);
+    assert.equal(r.status, 503);
+    assert.ok(t.includes("Public board not configured"));
+  });
+
+  await check("claim with wrong token is rejected", async () => {
+    const r = await testClaim(A.id, "x".repeat(43), "octocat", 583231);
+    assert.equal(r.status, 400);
+  });
+
+  await check("simulated GitHub claim lists the card on the board", async () => {
+    const r = await testClaim(A.id, tokenOf(A.claim_url), "octocat", 583231);
+    assert.equal(r.status, 200, await r.text());
+    const { t } = await text("/?year=2026");
+    assert.ok(t.includes(`/c/${A.id}`) && t.includes("@octocat"));
+    assert.ok(t.includes("100%") && t.includes("Serial Weekend Founders"), "archetype strip");
+    const card = await text(`/c/${A.id}`);
+    assert.ok(card.t.includes("https://github.com/octocat") && !card.t.includes('name="robots"'));
+  });
+
+  await check("a card can't be claimed by a second GitHub account", async () => {
+    const r = await testClaim(A.id, tokenOf(A.claim_url), "mallory", 999);
+    assert.equal(r.status, 400);
+    assert.equal((await r.json()).result, "taken");
+  });
+
+  await check("one entry per GitHub user per year: latest claim wins", async () => {
+    const r = await testClaim(B.id, tokenOf(B.claim_url), "octocat", 583231);
+    assert.equal(r.status, 200);
+    const j = await (await fetch(`${base}/api/leaderboard?year=2026`)).json();
+    const chaos = j.categories.find((c) => c.id === "chaos").entries;
+    assert.equal(chaos.length, 1);
+    assert.equal(chaos[0].card, B.id);
+    assert.equal(chaos[0].value, 42);
+  });
+
+  await check("unlist requires the delete token and removes the card from the board", async () => {
+    let r = await post(`/api/cards/${B.id}/unlist`, { delete_token: A.delete_token });
+    assert.equal(r.status, 404);
+    r = await post(`/api/cards/${B.id}/unlist`, {}, { authorization: `Bearer ${B.delete_token}` });
+    assert.equal(r.status, 200);
+    const { t } = await text("/?year=2026");
+    assert.ok(!t.includes(`/c/${B.id}`));
+  });
+
+  await check("DELETE removes the card and its image", async () => {
+    let r = await fetch(`${base}/api/cards/${A.id}`, { method: "DELETE", headers: { authorization: "Bearer " + "y".repeat(43) } });
+    assert.equal(r.status, 404);
+    r = await fetch(`${base}/api/cards/${A.id}`, { method: "DELETE", headers: { authorization: `Bearer ${A.delete_token}` } });
+    assert.equal(r.status, 200);
+    assert.equal((await fetch(`${base}/c/${A.id}`)).status, 404);
+    assert.equal((await fetch(`${base}/c/${A.id}/og.png`)).status, 404);
+  });
+
+  await check("per-IP rate limit kicks in (429)", async () => {
+    let last = 0;
+    for (let i = 0; i < 15 && last !== 429; i++) last = (await post("/api/cards", { card: sample })).status;
+    assert.equal(last, 429);
+  });
+} catch (e) {
+  failures++;
+  console.error(e);
+} finally {
+  stop();
+}
+
+console.log(`\n${passes} passed, ${failures} failed`);
+process.exit(failures ? 1 : 0);

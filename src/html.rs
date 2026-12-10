@@ -1,0 +1,147 @@
+use crate::model::WrappedReport;
+
+const STORY_TEMPLATE: &str = include_str!("assets/story_template.html");
+const JSON_PLACEHOLDER: &str = "__WORKWRAPPED_JSON__";
+
+/// Escape JSON text so it can be embedded safely inside a `<script type="application/json">` tag
+/// without ever breaking out of the script element or tripping JS line-separator parsers.
+fn escape_json_for_script(json: &str) -> String {
+    let mut out = String::with_capacity(json.len() + 16);
+    for ch in json.chars() {
+        match ch {
+            '\u{2028}' => out.push_str("\\u2028"),
+            '\u{2029}' => out.push_str("\\u2029"),
+            _ => out.push(ch),
+        }
+    }
+    out.replace("</", "<\\/").replace("<!--", "\\u003c!--")
+}
+
+/// Render the 100% self-contained single-file HTML5 Story web app for a `WrappedReport`.
+pub fn render_html(report: &WrappedReport) -> String {
+    let raw_json = serde_json::to_string(report).unwrap_or_else(|_| "{}".to_string());
+    let safe_json = escape_json_for_script(&raw_json);
+    STORY_TEMPLATE.replacen(JSON_PLACEHOLDER, &safe_json, 1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{
+        ActTimingsMs, AgentTherapyAct, DevGraveyardAct, FinaleSummary, LaptopAct,
+        TortureAndCalendarAct,
+    };
+    use chrono::Utc;
+
+    fn sample_report_with_hazards() -> WrappedReport {
+        WrappedReport {
+            version: "0.1.0".to_string(),
+            year: 2026,
+            generated_at: Utc::now(),
+            is_demo: true,
+            redacted: false,
+            host_os: "windows".to_string(),
+            host_name: "evil</script><script>alert(1)</script>host".to_string(),
+            scan_duration_ms: 83,
+            act_timings_ms: ActTimingsMs {
+                laptop_ms: 12,
+                agents_ms: 18,
+                graveyard_ms: 44,
+                torture_ms: 9,
+            },
+            act1_laptop: LaptopAct {
+                available: true,
+                roast_line: "Line sep \u{2028} and para sep \u{2029} <!-- comment -->".to_string(),
+                ..LaptopAct::default()
+            },
+            act2_agents: AgentTherapyAct::default(),
+            act3_graveyard: DevGraveyardAct::default(),
+            act4_torture: TortureAndCalendarAct::default(),
+            finale: FinaleSummary {
+                archetype_title: "The Script Escaper".to_string(),
+                ..FinaleSummary::default()
+            },
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn renders_template_and_replaces_placeholder() {
+        let report = sample_report_with_hazards();
+        let html = render_html(&report);
+
+        assert!(html.contains("<!DOCTYPE html>"));
+        assert!(!html.contains(JSON_PLACEHOLDER));
+        assert!(html.contains(r#"<script id="wrapped-data" type="application/json">"#));
+        assert!(html.contains("The Script Escaper"));
+    }
+
+    #[test]
+    fn template_loads_no_external_resources() {
+        // The deck must work 100% offline: no remote scripts, images, fonts or stylesheets.
+        let tpl = STORY_TEMPLATE.to_ascii_lowercase();
+        for needle in [
+            "src=\"http",
+            "src='http",
+            "src=\"//",
+            "src='//",
+            "@import url(http",
+            "@import url(\"http",
+            "@import url('http",
+            "@import \"http",
+            "@import 'http",
+            "url(http",
+            "url(\"http",
+            "url('http",
+            "url(//",
+        ] {
+            assert!(
+                !tpl.contains(needle),
+                "template contains external load: {needle}"
+            );
+        }
+        for (i, _) in tpl.match_indices("<link") {
+            let tag_end = tpl[i..].find('>').map(|e| i + e).unwrap_or(tpl.len());
+            let tag = &tpl[i..tag_end];
+            assert!(
+                !(tag.contains("href=\"http")
+                    || tag.contains("href='http")
+                    || tag.contains("href=\"//")),
+                "template links an external resource: {tag}"
+            );
+        }
+        assert!(
+            !tpl.contains("<iframe"),
+            "template must not embed remote frames"
+        );
+    }
+
+    #[test]
+    fn escapes_closing_script_tags_and_line_separators() {
+        let report = sample_report_with_hazards();
+        let html = render_html(&report);
+
+        assert!(!html.contains("</script><script>alert(1)</script>"));
+        assert!(html.contains("<\\/script><script>alert(1)<\\/script>"));
+        assert!(!html.contains('\u{2028}'));
+        assert!(!html.contains('\u{2029}'));
+        assert!(html.contains("\\u2028"));
+        assert!(html.contains("\\u2029"));
+
+        // Verify the embedded payload between the wrapped-data script tags is still valid JSON.
+        let marker = r#"<script id="wrapped-data" type="application/json">"#;
+        let start = html.find(marker).expect("wrapped-data tag missing") + marker.len();
+        let end = html[start..]
+            .find("</script>")
+            .expect("closing script tag missing")
+            + start;
+        let embedded_json = &html[start..end];
+        let parsed: serde_json::Value =
+            serde_json::from_str(embedded_json).expect("embedded JSON must parse cleanly");
+        assert_eq!(parsed["year"], 2026);
+        assert_eq!(
+            parsed["host_name"],
+            "evil</script><script>alert(1)</script>host"
+        );
+    }
+}

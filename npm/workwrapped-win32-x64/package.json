@@ -1,0 +1,19 @@
+{
+  "name": "workwrapped-win32-x64",
+  "version": "0.1.0",
+  "description": "The Windows x64 binary for workwrapped. Install \"workwrapped\" instead of this package.",
+  "keywords": ["workwrapped"],
+  "homepage": "https://github.com/jagritvats/workwrapped#readme",
+  "bugs": { "url": "https://github.com/jagritvats/workwrapped/issues" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jagritvats/workwrapped.git",
+    "directory": "npm/workwrapped-win32-x64"
+  },
+  "license": "MIT",
+  "author": "Jagrit Vats",
+  "os": ["win32"],
+  "cpu": ["x64"],
+  "files": ["bin/workwrapped.exe"],
+  "preferUnplugged": true
+}

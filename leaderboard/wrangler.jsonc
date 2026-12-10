@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "workwrapped-leaderboard",
+  "main": "src/index.js",
+  "compatibility_date": "2025-09-01",
+  "observability": { "enabled": true },
+
+  // Static files (default OG image, favicon). The Worker handles everything else.
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "workwrapped-leaderboard",
+      "database_id": "d28ec717-85ef-43a9-bac6-dc8a69ff8d4e",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  "vars": {
+    // Set to your public origin if the Worker sits behind a proxy/custom domain
+    // and request URLs don't reflect it (empty = use the request's origin).
+    "PUBLIC_ORIGIN": "",
+    // Max cards one (hashed) IP may create per hour.
+    "RATE_LIMIT_CARDS_PER_HOUR": "20"
+  }
+
+  // Secrets (never in this file; see README):
+  //   APP_SECRET            random 32+ bytes; HMAC key for IP hashing + OAuth state cookie
+  //   GITHUB_CLIENT_ID      GitHub OAuth app client id      (optional: claims disabled without it)
+  //   GITHUB_CLIENT_SECRET  GitHub OAuth app client secret  (optional)
+}

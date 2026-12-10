@@ -1,0 +1,19 @@
+# Build output
+/target/
+
+# Generated decks: real-scan output contains personal data. Never commit.
+/*.html
+workwrapped-*.html
+*.wrapped.json
+
+# Node / Cloudflare
+node_modules/
+.wrangler/
+.dev.vars
+*.tgz
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

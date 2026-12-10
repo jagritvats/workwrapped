@@ -1,0 +1,253 @@
+# WorkWrapped leaderboard
+
+A small Cloudflare Worker + D1 app the WorkWrapped story deck can share to.
+
+- **Share cards**: `POST /api/cards` stores a PII-free `SharePayload` and returns a public
+  link like `https://<host>/c/Xk3...`. The card page has Open Graph and Twitter meta, so links
+  unfurl with a 1200×630 image.
+- **Public leaderboard** at `/`. It only lists cards claimed through GitHub, one per GitHub
+  user per year (the latest claim wins). Tabs: Chaos score, Rage prompts, Est. spend,
+  Abandoned side projects, Uptime days, Agent-commit %, Late-night commits. A strip shows how
+  the archetypes are spread across devs.
+- **GitHub claim** (optional) uses OAuth with no scopes. When the secrets aren't set, claim
+  links show a friendly "public board not configured" page and everything else still works.
+
+No frameworks, no third-party scripts, no runtime dependencies. The bundle is about
+20 KiB gzipped.
+
+## Layout
+
+```
+src/index.js       router + handlers
+src/validate.js    strict SharePayload validation/sanitization (copy of SHARE_METRIC_KEYS)
+src/png.js         og_png validation (PNG signature, IHDR 1200x630, <=400 KB, metadata stripped)
+src/pages.js       card page, leaderboard, message pages (all output escaped)
+src/html.js        escaping, CSP headers, shared CSS + ~1 KB client script
+src/db.js          all D1 SQL
+src/github.js      OAuth helpers
+src/config.js      repo URL / install command, archetypes, metric caps, leaderboard tabs
+migrations/        D1 schema
+public/            default-og.png (fallback social image), favicon.svg
+scripts/           default-og.html + render script that produced public/default-og.png
+test/unit/         node:test unit tests (validation, PNG, escaping, ids/cookies)
+test/smoke.mjs     end-to-end test against `wrangler dev --local`
+test/seed.mjs      fills a local board with fictional claimed cards
+test/sample-share.json  sample payload matching the Rust contract
+```
+
+## Local development
+
+Requires Node 20+.
+
+```sh
+cd leaderboard
+npm install
+cp .dev.vars.example .dev.vars        # sets APP_SECRET for local use
+npm run dev                           # applies D1 migrations locally, then wrangler dev --local
+# -> http://127.0.0.1:8787
+```
+
+To fill a local board with demo data, turn on the test-only claim route and seed it:
+
+```sh
+npx wrangler dev --local --var ENABLE_TEST_ROUTES:1
+node test/seed.mjs http://127.0.0.1:8787
+```
+
+To post the sample card by hand:
+
+```sh
+curl -s -X POST http://127.0.0.1:8787/api/cards -H 'content-type: application/json' \
+  --data "{\"card\": $(cat test/sample-share.json)}"
+```
+
+### Tests
+
+```sh
+npm test        # unit tests (node:test, no extra deps)
+npm run smoke   # starts wrangler dev --local on a throwaway D1 (port 8799), runs end-to-end checks, stops it
+```
+
+The smoke test checks these:
+
+- CORS works with `Origin: null`.
+- Creating a card works, with and without `og_png`.
+- Invalid payloads get a 400 and oversized bodies get a 413.
+- The card page has OG/Twitter meta and a CSP header, and text is escaped.
+- `og.png` serves the uploaded image with its metadata stripped, or falls back to the default.
+- The board leaves out unclaimed cards.
+- Claim links show the "not configured" page when there are no OAuth secrets.
+- A simulated claim works through `POST /__test/claim`. That route only exists when
+  `ENABLE_TEST_ROUTES=1` and never calls GitHub.
+- A card can't be claimed by a second account.
+- A GitHub user gets one listed card per year.
+- Unlist and delete need the delete token.
+- The per-IP rate limit returns 429.
+
+## API
+
+All `/api/*` responses send `Access-Control-Allow-Origin: *`. That includes `Origin: null`,
+because the deck is usually opened from `file://`. No credentials or cookies are involved.
+
+### `POST /api/cards`
+
+```json
+{ "card": { "schema": 1, "year": 2026, "archetype_title": "...", ... }, "og_png": "data:image/png;base64,..." }
+```
+
+- The body can be at most 600 KB, or you get a 413.
+- `card` must be a `SharePayload` (see `src/model.rs`). These fields are rejected with a 400
+  when they're wrong:
+  - `schema` must be exactly `1`.
+  - `year` must be an integer from 2020 to 2100.
+  - `archetype_title` must be one of the 6 known titles.
+  - `chaos_score` and `caffeine_index` must be numbers. They're clamped to 0..100.
+  - `hook` must not contain links, markup or control characters. It's cut to 200 characters.
+- Decorative entries that fail checks are dropped instead of rejecting the card:
+  - Metrics must use a known key and have a finite value within that key's cap.
+  - Labels, tiers, badges and agents are limited in length and in which characters they can
+    use. Links, `@mentions` and `<>{}` aren't allowed.
+  - Emoji fields must be emoji only.
+- `og_png` is optional. It's ignored unless it is a PNG of exactly 1200×630 and at most
+  400 KB. Text, EXIF and unknown chunks are removed before it's stored.
+- Each hashed IP can create `RATE_LIMIT_CARDS_PER_HOUR` cards per hour (default 20). Over
+  that you get a 429.
+
+Response `201`:
+
+```json
+{ "id": "Xk3pQ7mZr2Ta",
+  "url": "https://<host>/c/Xk3pQ7mZr2Ta",
+  "claim_url": "https://<host>/auth/github?card=Xk3pQ7mZr2Ta&token=<claim token>",
+  "delete_token": "<keep this>",
+  "og_image": "uploaded" | "default" }
+```
+
+Only SHA-256 hashes of the claim and delete tokens are stored.
+
+### `POST /api/cards/:id/unlist` and `DELETE /api/cards/:id`
+
+Both need the delete token, sent as `Authorization: Bearer <delete_token>` or in the JSON body
+as `{ "delete_token": "..." }`.
+
+- **Unlist** hides the card from the board but keeps its link working.
+- **Delete** removes the card and its image.
+
+An unknown card and a bad token both get the same 404.
+
+### `GET /api/leaderboard?year=2026`
+
+Returns the board as JSON: claimed cards only, plus the archetype counts.
+
+### Pages
+
+| Path | What |
+| --- | --- |
+| `GET /` | The leaderboard. `?year=` picks the year (default: current UTC year). Tabs switch without a reload and work without JS too (`#rage` etc.). |
+| `GET /c/:id` | The receipt-style card page, with OG/Twitter meta. `noindex` until the card is claimed and listed. |
+| `GET /c/:id/og.png` | The social image: the uploaded PNG if there is one, else `public/default-og.png`. |
+| `GET /auth/github?card=&token=` | Starts a claim. Checks the token, sets a signed HttpOnly state cookie and redirects to GitHub. |
+| `GET /auth/github/callback` | Checks the state, exchanges the code, reads the GitHub `login`, `id` and `avatar_url`, lists the card, then redirects to `/c/:id?claimed=1`. |
+
+## The OG image
+
+The server doesn't render images. `og.png` serves the PNG the deck uploads (`og_png`), and
+falls back to a static branded PNG. Why server-side rendering (satori + resvg-wasm or
+`workers-og`) was ruled out:
+
+- **Bundle size.** resvg-wasm is about 2.5 MB and yoga is about 90 KB. On top of that you
+  need a bundled TTF font plus emoji images. That's close to the Free plan's 3 MB limit, and
+  the emoji images would have to come from a third party at runtime.
+- **CPU time.** Rasterizing a 1200×630 image takes tens to hundreds of ms of CPU. The Free
+  plan allows 10 ms per request, so this needs a paid plan and makes cache misses slow.
+- **It's redundant.** The deck already draws its share card on a `<canvas>` locally, so the
+  browser can upload a pixel-perfect image of exactly what the user saw.
+
+So the Worker stays about 20 KiB, unfurls are a single D1 read, and nothing is rendered on the
+server. The uploaded PNG is stored as a D1 BLOB in its own table. D1 rows can be up to 2 MB
+and images are capped at 400 KB. To use R2 later instead, swap `getImage`/`insertCard` in
+`src/db.js`. If a card has no image, the default PNG (`public/default-og.png`, made from
+`scripts/default-og.html`) is used.
+
+## Security and privacy
+
+- **No raw IPs are stored.** Rate-limit keys are `HMAC(APP_SECRET, scope|ip|hour)`. Rows
+  expire after an hour and are cleaned up on each write.
+- **Escaping and CSP.** Everything is escaped on output. HTML pages send a strict CSP:
+  - `default-src 'none'`
+  - scripts and `<style>` only with a per-response nonce
+  - images only from self and `avatars.githubusercontent.com`
+  - `frame-ancestors 'none'`
+
+  They also send `nosniff`, a referrer policy and a permissions policy. There are no
+  third-party scripts or fonts.
+- **Cards are re-validated when they're read**, not only when they're written.
+- **OAuth.** The state is random and the cookie is HMAC-signed, HttpOnly, SameSite=Lax,
+  limited to `/auth/github` and valid for 10 minutes. No scope is requested, so the app gets
+  only public profile data. The GitHub access token is never stored.
+- **Claims.** A card that's already claimed can't be claimed by a different GitHub account.
+  Claiming a new card for the same year unlists the old one in the same transaction, and a
+  partial unique index enforces one listed card per user per year.
+- **Uploaded images aren't moderated.** They only show on that card's own page and unfurls,
+  never on the board. If abuse happens, delete the card's row in D1.
+
+## Deploy
+
+Run all of this from `leaderboard/`, logged in to your own account (`npx wrangler login`).
+
+1. **Create the D1 database** and paste the printed `database_id` into `wrangler.jsonc`, in
+   place of the zeros placeholder:
+   ```sh
+   npx wrangler d1 create workwrapped-leaderboard
+   ```
+2. **Apply the migrations:**
+   ```sh
+   npm run db:migrate:remote      # wrangler d1 migrations apply workwrapped-leaderboard --remote
+   ```
+3. **Set the app secret.** It must be at least 16 characters. Use a long random value, for
+   example `openssl rand -base64 32`:
+   ```sh
+   npx wrangler secret put APP_SECRET
+   ```
+4. **Deploy once** to get your domain (`https://workwrapped-leaderboard.<you>.workers.dev`),
+   or attach a custom domain:
+   ```sh
+   npm run deploy
+   ```
+   If the Worker sits behind a proxy and request URLs don't show the public host, set
+   `PUBLIC_ORIGIN` in `wrangler.jsonc`.
+5. **Optional: enable GitHub claims.**
+   1. Create an OAuth App at <https://github.com/settings/developers> → *New OAuth App*:
+      - Homepage URL: `https://<your-worker-domain>/`
+      - Authorization callback URL: `https://<your-worker-domain>/auth/github/callback`
+   2. Store its credentials and redeploy:
+      ```sh
+      npx wrangler secret put GITHUB_CLIENT_ID
+      npx wrangler secret put GITHUB_CLIENT_SECRET
+      npm run deploy
+      ```
+   Without these two secrets the board stays empty, and claim links explain that the public
+   board isn't configured.
+
+Never set `ENABLE_TEST_ROUTES` in production. It only exists for `wrangler dev`.
+
+## Pointing the CLI at it
+
+The deck's "Post to leaderboard" button only appears when the CLI knows the URL (see
+`src/links.rs`). You can set it at build time:
+
+```sh
+WORKWRAPPED_LEADERBOARD_URL=https://workwrapped-leaderboard.<you>.workers.dev cargo build --release
+```
+
+or at runtime with the same variable:
+
+```sh
+WORKWRAPPED_LEADERBOARD_URL=http://127.0.0.1:8787 workwrapped demo -o demo.html
+```
+
+The deck sends `POST {url}/api/cards` with `{ card: report.share, og_png? }`. It shows the
+user `url` to share and `claim_url` to get onto the board, and keeps `delete_token` so the
+user can remove the card later.
+
+If you fork the project, change the repo URL and install command in `src/config.js` (`PROJECT`).

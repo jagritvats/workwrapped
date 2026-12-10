@@ -1,0 +1,5 @@
+# Staged by npm/scripts/stage.mjs at release time; never committed.
+workwrapped-*/bin/
+LICENSE
+*.tgz
+node_modules/

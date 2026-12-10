@@ -1,0 +1,240 @@
+name: release
+
+# Push a tag like v0.1.0 to build every platform, publish a GitHub Release and publish to npm.
+# Run it by hand (workflow_dispatch) on a branch for a dry run: builds everything and runs
+# `npm publish --dry-run`, but creates no release and publishes nothing. Run it by hand on
+# an existing v* tag to retry a failed release: already-published npm packages are skipped.
+#
+# Assets: workwrapped-<rust-target>[.exe], one .sha256 per binary, and SHA256SUMS.txt.
+# install.sh, install.ps1 and npm/workwrapped/bin/workwrapped.js depend on these names.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_RELEASE_STRIP: symbols
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      is_tag: ${{ steps.v.outputs.is_tag }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve version
+        id: v
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          cargo_version="$(sed -n 's/^version *= *"\(.*\)"/\1/p' Cargo.toml | head -n1)"
+          if [ "$REF_TYPE" = "tag" ]; then
+            version="${REF_NAME#v}"
+            if [ "$version" != "$cargo_version" ]; then
+              echo "::error::tag $REF_NAME does not match Cargo.toml version $cargo_version (bump Cargo.toml + Cargo.lock first)"
+              exit 1
+            fi
+            is_tag=true
+          else
+            version="$cargo_version"
+            is_tag=false
+          fi
+          case "$version" in *-*) prerelease=true ;; *) prerelease=false ;; esac
+          {
+            echo "version=$version"
+            echo "is_tag=$is_tag"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+          echo "version=$version is_tag=$is_tag prerelease=$prerelease"
+
+  build:
+    name: build ${{ matrix.target }}
+    needs: preflight
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            ext: .exe
+            rustflags: -C target-feature=+crt-static
+            smoke: true
+          - target: aarch64-pc-windows-msvc
+            os: windows-latest
+            ext: .exe
+            rustflags: -C target-feature=+crt-static
+            smoke: false
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+            ext: ""
+            rustflags: ""
+            smoke: true
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-24.04-arm
+            ext: ""
+            rustflags: ""
+            smoke: true
+          - target: x86_64-apple-darwin
+            os: macos-latest
+            ext: ""
+            rustflags: ""
+            smoke: false
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            ext: ""
+            rustflags: ""
+            smoke: true
+    env:
+      RUSTFLAGS: ${{ matrix.rustflags }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install musl tools
+        if: contains(matrix.target, 'linux-musl')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
+
+      - name: Build
+        shell: bash
+        run: cargo build --release --locked --target "${{ matrix.target }}"
+
+      - name: Smoke test
+        if: matrix.smoke
+        shell: bash
+        env:
+          WORKWRAPPED_NO_OPEN: "1"
+        run: |
+          bin="target/${{ matrix.target }}/release/workwrapped${{ matrix.ext }}"
+          "$bin" --version
+          "$bin" demo --no-open -o "$RUNNER_TEMP/demo.html" > /dev/null
+          test -s "$RUNNER_TEMP/demo.html"
+          if command -v file >/dev/null; then file "$bin"; fi
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            # musl binaries must be fully static so they run on any distro (glibc or Alpine)
+            if ldd "$bin" 2>&1 | grep -q '=>'; then ldd "$bin"; echo "::error::binary is dynamically linked"; exit 1; fi
+          fi
+
+      - name: Package
+        shell: bash
+        run: |
+          name="workwrapped-${{ matrix.target }}${{ matrix.ext }}"
+          mkdir -p dist
+          cp "target/${{ matrix.target }}/release/workwrapped${{ matrix.ext }}" "dist/$name"
+          chmod +x "dist/$name"
+          cd dist
+          # Write "<hash>  <name>" ourselves: Git Bash's sha256sum on Windows emits "<hash> *<name>".
+          if command -v sha256sum >/dev/null; then
+            hash="$(sha256sum "$name" | cut -d' ' -f1)"
+          else
+            hash="$(shasum -a 256 "$name" | cut -d' ' -f1)"
+          fi
+          printf '%s  %s\n' "$hash" "$name" > "$name.sha256"
+          cat "$name.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bin-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: GitHub Release
+    needs: [preflight, build]
+    if: needs.preflight.outputs.is_tag == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bin-*
+          path: dist
+          merge-multiple: true
+
+      - name: Combined checksums
+        working-directory: dist
+        run: |
+          cat ./*.sha256 | sort -k2 > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          test "$(wc -l < SHA256SUMS.txt)" -eq 6
+          ls -la
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+          draft: false
+          prerelease: ${{ needs.preflight.outputs.prerelease == 'true' }}
+
+  npm:
+    name: npm publish
+    needs: [preflight, build, release]
+    # Tags: publish for real, after the GitHub Release exists (the launcher's fallback
+    # downloads from it). Manual runs: dry run only.
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      (needs.release.result == 'success' || (needs.release.result == 'skipped' && needs.preflight.outputs.is_tag != 'true'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bin-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: |
+          cat ./*.sha256 | sort -k2 > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+
+      - name: Launcher tests
+        run: node --test npm/test/launcher.test.js
+
+      - name: Stage binaries and stamp version
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          node npm/scripts/stage.mjs dist
+          node npm/scripts/stamp.mjs "$VERSION"
+
+      - name: Publish (platform packages first, then workwrapped)
+        if: needs.preflight.outputs.is_tag == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: node npm/scripts/publish.mjs --provenance
+
+      - name: Publish dry run
+        if: needs.preflight.outputs.is_tag != 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: node npm/scripts/publish.mjs --dry-run

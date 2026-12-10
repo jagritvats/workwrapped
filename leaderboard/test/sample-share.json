@@ -1,0 +1,174 @@
+{
+  "schema": 1,
+  "year": 2026,
+  "archetype_title": "The Serial Weekend Founder",
+  "archetype_emoji": "🚀",
+  "archetype_mix": [
+    {
+      "title": "The Serial Weekend Founder",
+      "emoji": "🚀",
+      "pct": 31.4
+    },
+    {
+      "title": "The Polite-Turned-Ferocious Prompt Commander",
+      "emoji": "🤬",
+      "pct": 24.1
+    },
+    {
+      "title": "The 2 AM Vibe-Architect",
+      "emoji": "🌙",
+      "pct": 18.7
+    },
+    {
+      "title": "The Silicon Taskmaster",
+      "emoji": "🔋",
+      "pct": 12.3
+    },
+    {
+      "title": "The Meeting Survivor & Tab Hoarder",
+      "emoji": "📅",
+      "pct": 8.2
+    },
+    {
+      "title": "The Corporate Phantom",
+      "emoji": "👻",
+      "pct": 5.3
+    }
+  ],
+  "chaos_score": 87,
+  "caffeine_index": 72,
+  "hook": "You sent 7,676 prompts to your coding agents. 2,188 of them were angry, and 14 side projects died so you could ship.",
+  "metrics": [
+    {
+      "key": "prompts",
+      "label": "Prompts sent",
+      "value": 7676,
+      "display": "7,676"
+    },
+    {
+      "key": "rage_prompts",
+      "label": "Rage prompts",
+      "value": 2188,
+      "display": "2,188"
+    },
+    {
+      "key": "polite_prompts",
+      "label": "Polite prompts",
+      "value": 412,
+      "display": "412"
+    },
+    {
+      "key": "sycophancy",
+      "label": "\"You're absolutely right\"",
+      "value": 311,
+      "display": "311"
+    },
+    {
+      "key": "spend_usd",
+      "label": "Est. token spend",
+      "value": 8360.42,
+      "display": "$8,360"
+    },
+    {
+      "key": "tokens",
+      "label": "Tokens burned",
+      "value": 1840000000,
+      "display": "1.8B"
+    },
+    {
+      "key": "commits",
+      "label": "Commits",
+      "value": 3104,
+      "display": "3,104"
+    },
+    {
+      "key": "agent_commit_pct",
+      "label": "Agent-written commits",
+      "value": 46.5,
+      "display": "46.5%"
+    },
+    {
+      "key": "late_night_commits",
+      "label": "Commits after midnight",
+      "value": 389,
+      "display": "389"
+    },
+    {
+      "key": "abandoned_startups",
+      "label": "Weekend startups abandoned",
+      "value": 14,
+      "display": "14"
+    },
+    {
+      "key": "dead_artifact_gb",
+      "label": "Dead build artifacts",
+      "value": 10.8,
+      "display": "10.8 GB"
+    },
+    {
+      "key": "stashes",
+      "label": "Forgotten git stashes",
+      "value": 57,
+      "display": "57"
+    },
+    {
+      "key": "uptime_days",
+      "label": "Longest uptime streak",
+      "value": 41.3,
+      "display": "41.3 days"
+    },
+    {
+      "key": "crashes",
+      "label": "Crashes survived",
+      "value": 9,
+      "display": "9"
+    },
+    {
+      "key": "late_night_visits",
+      "label": "Late-night tabs",
+      "value": 1203,
+      "display": "1,203"
+    },
+    {
+      "key": "meeting_hours",
+      "label": "Meeting hours",
+      "value": 312.5,
+      "display": "312.5 h"
+    }
+  ],
+  "tiers": [
+    {
+      "metric": "Rage",
+      "tier": "Feral",
+      "emoji": "🤬"
+    },
+    {
+      "metric": "Spend",
+      "tier": "Whale",
+      "emoji": "🐋"
+    },
+    {
+      "metric": "Graveyard",
+      "tier": "Necromancer",
+      "emoji": "🪦"
+    },
+    {
+      "metric": "Uptime",
+      "tier": "Never Sleeps",
+      "emoji": "🔋"
+    }
+  ],
+  "badges": [
+    "🕵️ On-The-Clock Strategist",
+    "🤖 AI Couple's Counseling",
+    "🪦 Graveyard Curator",
+    "🔥 Live Dangerously",
+    "🔋 Silicon Endurance",
+    "📅 Calendar Gladiator"
+  ],
+  "agents": [
+    "Claude Code",
+    "Codex CLI",
+    "Cursor"
+  ]
+}

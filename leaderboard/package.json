@@ -1,0 +1,18 @@
+{
+  "name": "workwrapped-leaderboard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Public share cards + GitHub-claimed leaderboard for WorkWrapped (Cloudflare Worker + D1).",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply workwrapped-leaderboard --local && wrangler dev --local",
+    "db:migrate:local": "wrangler d1 migrations apply workwrapped-leaderboard --local",
+    "db:migrate:remote": "wrangler d1 migrations apply workwrapped-leaderboard --remote",
+    "test": "node --test \"test/unit/*.test.js\"",
+    "smoke": "node test/smoke.mjs",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
