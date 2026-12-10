@@ -496,14 +496,18 @@
   .receipt-arch-lbl { font-size: 8.5px; letter-spacing: 0.16em; color: #d1d5db; }
   .receipt-arch-val { font-size: 13px; font-weight: 900; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .receipt-lines { display: flex; flex-direction: column; gap: 4px; border-bottom: 1.5px dashed #333; padding-bottom: 8px; }
-  .receipt-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 10.5px; min-width: 0; }
-  .receipt-line-k { color: #374151; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+  /* label (shrinks, ellipsizes) · dotted leader (flexes, min ~2 dots) · value (never shrinks or clips) */
+  .receipt-line { display: flex; align-items: baseline; font-size: 10.5px; min-width: 0; }
+  .receipt-line-k { color: #374151; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
   .receipt-line-act { font-size: 8.5px; font-weight: 800; color: #6b7280; margin-right: 4px; }
-  .receipt-line-v { font-weight: 900; color: #111827; flex-shrink: 0; }
+  .receipt-line-dots { flex: 1 1 0; min-width: 8px; margin: 0 4px; border-bottom: 2px dotted #a8a29e; transform: translateY(-3px); }
+  .receipt-line-v { font-weight: 900; color: #111827; flex: none; white-space: nowrap; }
+  .receipt-paper.rl-noact .receipt-line-act { display: none; }
+  .receipt-paper.rl-tight .receipt-line { font-size: 9.5px; }
   .receipt-totals { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 900; }
   .receipt-qr { display: flex; align-items: center; gap: 12px; }
   .receipt-qr img { width: 74px; height: 74px; image-rendering: pixelated; flex-shrink: 0; }
-  .receipt-qr-text { font-size: 9.5px; line-height: 1.45; color: #374151; min-width: 0; overflow-wrap: anywhere; }
+  .receipt-qr-text { font-size: 9.5px; line-height: 1.45; color: #374151; min-width: 0; overflow-wrap: normal; }
   .receipt-qr-text b { display: block; font-size: 11px; color: #111827; letter-spacing: 0.06em; }
   .receipt-foot { text-align: center; font-size: 9px; color: #4b5563; letter-spacing: 0.06em; }
 
@@ -647,12 +651,32 @@
   .safe-row.off { background: rgba(251,113,133,0.1); border-color: rgba(251,113,133,0.4); }
   .safe-row b { font-size: 12.5px; display: block; }
   .safe-row span { font-size: 10.5px; color: var(--muted); }
-  .primary-action {
-    appearance: none; width: 100%; border: 0; cursor: pointer; border-radius: 14px; padding: 13px 14px; margin-bottom: 10px;
-    background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #1c1302; font-weight: 900; font-size: 14px;
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  /* Leaderboard post: a compact secondary row, then the post outcome (claim is the primary CTA). */
+  .post-mini {
+    appearance: none; width: 100%; cursor: pointer; border-radius: 12px; padding: 8px 12px; margin-bottom: 10px;
+    border: 1px solid rgba(255,255,255,0.13); background: rgba(255,255,255,0.04); color: #fff;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; text-align: left;
   }
-  .primary-action small { font-weight: 700; font-size: 11px; opacity: 0.75; }
+  .post-mini:hover { background: rgba(255,255,255,0.09); border-color: rgba(251,191,36,0.55); }
+  .post-mini b { font-weight: 800; }
+  .post-mini span { font-size: 10.5px; color: var(--dim); font-family: var(--font-mono); }
+  .post-mini[disabled] { opacity: 0.6; cursor: progress; }
+  .post-card { margin-bottom: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(163,255,18,0.06); border: 1px solid rgba(163,255,18,0.3); }
+  .post-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 800; color: #d9f99d; }
+  .post-card .result-link { margin-top: 8px; }
+  .post-card .result-link input { padding: 8px 10px; font-size: 11.5px; }
+  .post-card .result-link .btn { padding: 8px 12px; }
+  .post-card .row-btns { margin-top: 10px; }
+  .post-card .row-btns .btn { flex: 1 1 auto; text-align: center; justify-content: center; padding: 10px 11px; font-size: 12.5px; }
+  .post-card .row-btns .btn.go { flex-grow: 2; }
+  .post-card .quiet-a { margin-top: 8px; font-size: 11.5px; }
+  .post-card .quiet-link { font-size: 11px; }
+  .sent-link { appearance: none; border: 0; background: none; padding: 0; color: var(--muted); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .sent-link:hover { color: #fff; }
+  .sent-box { margin: -6px 0 12px; }
+  .sent-box .json-box { margin: 0 0 6px; max-height: 30dvh; }
+  .sent-box p { margin: 0; font-size: 10.5px; color: var(--dim); line-height: 1.45; }
+  .share-cont { margin: -4px 0 12px; text-align: center; }
   .action-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; }
   .action {
     appearance: none; text-align: left; cursor: pointer; border-radius: 13px; padding: 10px 11px; min-width: 0;
@@ -701,13 +725,13 @@
     border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.08); color: #fff;
   }
   .btn.go { background: linear-gradient(135deg, #a3ff12, #10b981); color: #04120a; border-color: transparent; }
+  a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   .btn[disabled] { opacity: 0.5; cursor: progress; }
   .result-link { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
   .result-link input { flex: 1; min-width: 0; padding: 10px 11px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.16); background: #05070c; color: #fff; font-family: var(--font-mono); font-size: 12px; }
   .quiet-a { display: inline-block; margin-top: 12px; color: var(--muted); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
   .quiet-a:hover { color: #fff; }
   .err { color: #fda4af; font-size: 12px; margin-top: 8px; line-height: 1.4; }
-  .check-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 
   /* Hook editor */
   .hook-ta {
@@ -730,6 +754,8 @@
     box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease; z-index: 80;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.act.show { pointer-events: auto; }
+  .toast-undo { appearance: none; border: 0; background: none; padding: 0 0 0 4px; color: #a3ff12; font: inherit; font-weight: 900; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   .debug-badge { position: fixed; top: 4px; left: 4px; z-index: 99; background: #000; color: #a3ff12; font: 700 11px/1.3 var(--font-mono); padding: 3px 6px; border-radius: 6px; pointer-events: none; }
 
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -841,7 +867,6 @@
 
 <div id="shareScrim" class="scrim" aria-hidden="true"><div id="shareSheet" class="sheet" role="dialog" aria-modal="true" aria-label="Share"></div></div>
 <div id="hookScrim" class="scrim" aria-hidden="true"><div id="hookSheet" class="sheet" role="dialog" aria-modal="true" aria-label="Edit cover hook"></div></div>
-<div id="postScrim" class="scrim" aria-hidden="true"><div id="postSheet" class="sheet" role="dialog" aria-modal="true" aria-label="Post to leaderboard"></div></div>
 
 <div id="toast" class="toast" role="status"></div>
 
@@ -1884,6 +1909,88 @@
     return out.slice(0, 8);
   }
 
+  // Short receipt labels for narrow rows (keys: the fixed Rust headline_stats labels in
+  // archetype.rs build_headline_stats, plus the client fallback labels above).
+  const RECEIPT_SHORT = {
+    "screenshots hoarded": "Screenshots",
+    "late-night page loads": "Late-night pages",
+    "bookmark graveyard": "Unread bookmarks",
+    "unread bookmarks": "Unread bookmarks",
+    "bookmarks unread": "Unread bookmarks",
+    "pages visited": "Pages",
+    "browser visits": "Visits",
+    "agent prompts sent": "Prompts",
+    "agent prompts": "Prompts",
+    "est. token spend": "Token spend",
+    "zombie mcp tax": "Zombie MCPs",
+    "dead artifact tax": "Dead artifacts",
+    "dead artifacts": "Dead artifacts",
+    "dead build artifacts": "Dead artifacts",
+    "abandoned startups": "Dead startups",
+    "longest uptime streak": "Max uptime",
+    "max uptime streak": "Max uptime",
+    "crashes survived": "Crashes",
+    "sleep/wake cycles": "Sleep/wake",
+    "tokens burned": "Tokens",
+    "tokens": "Tokens"
+  };
+  function compactNum(n) {
+    if (n >= 1e9) return (n / 1e9).toFixed(1).replace(/\.0$/, "") + "B";
+    if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+    return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
+  }
+  // "36,300,000,000 tokens" -> "36.3B toks", "$123,456.78" -> "$123.5K", "23.4 days" -> "23.4d".
+  function compactValue(v) {
+    const s = String(v == null ? "" : v).trim();
+    const m = s.match(/^([≈~]?\s?)(\$?)(\d[\d,]*(?:\.\d+)?)(.*)$/);
+    if (!m) return s;
+    const n = Number(m[3].replace(/,/g, ""));
+    let body = m[3];
+    if (isFinite(n) && n >= 10000) body = compactNum(n);
+    else if (m[2] && isFinite(n) && n >= 100) body = Math.round(n).toLocaleString("en-US");
+    const rest = m[4].replace(/^\s*tokens?\b/i, " toks").replace(/^\s*days?\b/i, "d").replace(/^\s*hours?\b/i, "h");
+    return m[1] + m[2] + body + rest;
+  }
+  // Every form a receipt line can take, longest first.
+  function receiptForms(st) {
+    const label = String(st.label || "");
+    const value = String(st.value || "");
+    const short = RECEIPT_SHORT[label.trim().toLowerCase()] || label;
+    // "Unread bookmarks · 219" rather than "Unread bookmarks · 219 unread".
+    const shortValue = /^unread\b/i.test(short) ? value.replace(/\s+unread$/i, "") : value;
+    return { label: label, value: value, short: short, shortValue: shortValue, compact: compactValue(shortValue) };
+  }
+  // Picks the longest receipt forms whose rows fit with no truncated label and no clipped value:
+  // full -> short labels -> compact values (per row) -> no act tags -> smaller font.
+  function fitReceipt(root) {
+    const paper = root && root.querySelector(".receipt-paper");
+    if (!paper) return;
+    const lines = Array.from(paper.querySelectorAll(".receipt-line"));
+    const fits = (line) => {
+      const k = line.querySelector(".receipt-line-k");
+      const dots = line.querySelector(".receipt-line-dots");
+      return k.scrollWidth <= k.clientWidth + 1 && line.scrollWidth <= line.clientWidth + 1 && dots.getBoundingClientRect().width >= 7;
+    };
+    // Phones (a slide under ~420px wide) start at the short labels.
+    const start = root.clientWidth < 420 ? 1 : 0;
+    for (let level = start; level <= 4; level++) {
+      paper.classList.toggle("rl-noact", level >= 3);
+      paper.classList.toggle("rl-tight", level >= 4);
+      let all = true;
+      lines.forEach((line) => {
+        const l = line.querySelector(".receipt-line-l");
+        const v = line.querySelector(".receipt-line-v");
+        l.textContent = l.getAttribute(level >= 1 ? "data-l1" : "data-l0");
+        v.textContent = v.getAttribute(level >= 1 ? "data-v1" : "data-v0");
+        // On phones, 7+ digit numbers read better compact ("36.3B toks") even when they fit.
+        if (level >= 1 && /\d{1,3}(,\d{3}){2,}/.test(v.textContent)) v.textContent = v.getAttribute("data-v2");
+        if (!fits(line) && level >= 2) v.textContent = v.getAttribute("data-v2");
+        if (!fits(line)) all = false;
+      });
+      if (all) return;
+    }
+  }
+
   // =========================================================================
   // DYNAMIC SLIDE LIST
   // =========================================================================
@@ -2150,12 +2257,15 @@
           <div class="receipt-sub">${esc(host)} &bull; 100% LOCAL AUDIT${num(DATA.scan_duration_ms) > 0 ? " &bull; " + esc(fmtSecs(DATA.scan_duration_ms)) : ""}</div>
         </div>
         ${f.archetype_title ? `<div class="receipt-arch"><div class="receipt-arch-lbl">OFFICIAL ${esc(YEAR)} ARCHETYPE</div><div class="receipt-arch-val">${esc(archetypeEmoji())} ${esc(String(f.archetype_title).toUpperCase())}</div></div>` : ""}
-        <div class="receipt-lines">${stats.map((st) => `
-          <div class="receipt-line"><span class="receipt-line-k"><span class="receipt-line-act">${esc(String(st.act || "").toUpperCase())}</span>${esc(st.label)}</span><span class="receipt-line-v">${esc(st.value)}</span></div>`).join("")}</div>
+        <div class="receipt-lines">${stats.map((st) => {
+          const f0 = receiptForms(st);
+          return `
+          <div class="receipt-line"><span class="receipt-line-k"><span class="receipt-line-act">${esc(String(st.act || "").toUpperCase())}</span><span class="receipt-line-l" data-l0="${esc(f0.label)}" data-l1="${esc(f0.short)}">${esc(f0.label)}</span></span><span class="receipt-line-dots" aria-hidden="true"></span><span class="receipt-line-v" data-v0="${esc(f0.value)}" data-v1="${esc(f0.shortValue)}" data-v2="${esc(f0.compact)}">${esc(f0.value)}</span></div>`;
+        }).join("")}</div>
         ${chaos || caff ? `<div class="receipt-totals"><span>CHAOS ${chaos}/100</span><span>CAFFEINE ${caff}/100</span></div>` : ""}
         <div class="receipt-qr">
           ${qr ? `<img src="${qr}" alt="QR code linking to ${esc(LINKS.short)}" />` : ""}
-          <div class="receipt-qr-text"><b>SCAN TO WRAP YOURS</b>${esc(LINKS.short)}<br/>100% local &bull; zero cloud</div>
+          <div class="receipt-qr-text"><b>SCAN TO WRAP YOURS</b>${esc(LINKS.short).replace(/\//g, "/<wbr>")}<br/>100% local &bull; zero cloud</div>
         </div>
         <div class="receipt-foot">THANK YOU FOR SURVIVING ${esc(YEAR)}</div>
       </div>
@@ -3011,17 +3121,46 @@
       y += px(160);
     }
     ctx.textAlign = "left";
-    stats.forEach((st) => {
-      ctx.font = "900 " + px(27) + "px " + C_MONO;
-      const val = truncateText(ctx, st.value, px(260));
-      const vw = ctx.measureText(val).width;
+    // Rows: label · dotted leader · right-aligned value. Same fallbacks as the DOM receipt (short
+    // labels, compact values, no act tag, smaller font), measured, before a label is ever truncated;
+    // the value is never truncated.
+    const left = rx + px(48), right = rx + rw - px(48), avail = right - left, gap = px(12), minDots = px(26);
+    const rowsAt = (level) => {
+      const lf = "700 " + px(level >= 4 ? 22 : 25) + "px " + C_MONO;
+      const vf = "900 " + px(level >= 4 ? 24 : 27) + "px " + C_MONO;
+      let ok = true;
+      const rows = stats.map((st) => {
+        const fm = receiptForms(st);
+        const label = (level >= 3 ? "" : "[" + String(st.act || "").toUpperCase() + "] ") + (level >= 1 ? fm.short : fm.label);
+        let value = level >= 1 ? fm.shortValue : fm.value;
+        ctx.font = lf; const lw = ctx.measureText(label).width;
+        ctx.font = vf; let vw = ctx.measureText(value).width;
+        if (lw + vw + gap * 2 + minDots > avail && level >= 2) { value = fm.compact; vw = ctx.measureText(value).width; }
+        if (lw + vw + gap * 2 + minDots > avail) ok = false;
+        return { label: label, value: value, vw: vw, lf: lf, vf: vf };
+      });
+      return { ok: ok, rows: rows };
+    };
+    let fitRows = null;
+    for (let level = 0; level <= 4 && !(fitRows && fitRows.ok); level++) fitRows = rowsAt(level);
+    fitRows.rows.forEach((r) => {
+      let vf = r.vf, vw = r.vw;
+      ctx.font = vf;
+      for (let s = 23; vw > avail * 0.7 && s >= 14; s -= 3) { vf = "900 " + px(s) + "px " + C_MONO; ctx.font = vf; vw = ctx.measureText(r.value).width; }
       ctx.fillStyle = "#111827";
       ctx.textAlign = "right";
-      ctx.fillText(val, rx + rw - px(48), y);
+      ctx.fillText(r.value, right, y);
       ctx.textAlign = "left";
-      ctx.font = "700 " + px(25) + "px " + C_MONO;
+      ctx.font = r.lf;
       ctx.fillStyle = "#374151";
-      ctx.fillText(truncateText(ctx, "[" + String(st.act || "").toUpperCase() + "] " + st.label, rw - px(96) - vw - px(24)), rx + px(48), y);
+      const lbl = truncateText(ctx, r.label, avail - vw - gap * 2 - minDots);
+      ctx.fillText(lbl, left, y);
+      const x0 = left + ctx.measureText(lbl).width + gap, x1 = right - vw - gap;
+      if (x1 - x0 >= px(8)) {
+        ctx.fillStyle = "#a8a29e";
+        const step = px(9), dy = y + px(19), r0 = Math.max(1, px(2));
+        for (let x = x0 + r0; x <= x1 - r0; x += step) { ctx.beginPath(); ctx.arc(x, dy, r0, 0, Math.PI * 2); ctx.fill(); }
+      }
       y += px(58);
     });
     y += px(8);
@@ -4029,6 +4168,7 @@
   let toastTimer = null;
   function showToast(msg, ms) {
     toastEl.textContent = msg;
+    toastEl.classList.remove("act");
     toastEl.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toastEl.classList.remove("show"), ms || 2600);
@@ -4099,6 +4239,7 @@
     fit.style.width = "";
     fit.style.height = "";
     fit.style.flex = "";
+    fitReceipt(slideRootEl);
     const cs = getComputedStyle(viewportEl);
     const avail = viewportEl.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
     const need = fit.scrollHeight;
@@ -4500,7 +4641,7 @@
   // SHEETS: SHARE, HOOK EDITOR, LEADERBOARD POST
   // =========================================================================
 
-  const SCRIMS = ["shareScrim", "hookScrim", "postScrim"].map($);
+  const SCRIMS = ["shareScrim", "hookScrim"].map($);
   function modalOpen() { return SCRIMS.some((s) => s.classList.contains("open")); }
   function openScrim(id) {
     SCRIMS.forEach((s) => { const on = s.id === id; s.classList.toggle("open", on); s.setAttribute("aria-hidden", on ? "false" : "true"); });
@@ -4632,16 +4773,56 @@
     return true;
   }
 
-  function shareTo(target) {
+  // One tap shares. With no card for this report yet, the share-safe payload is posted silently
+  // (unlisted, numbers only) and the target gets the card URL; the share never waits on the network
+  // for more than SHARE_WAIT_MS, and any failure falls back to the repo link.
+  async function shareTo(target) {
     if (target === "instagram") return shareInstagram();
+    // Synchronous part of the tap: copy the LinkedIn caption, open the desktop popup placeholder.
+    if (target === "linkedin") copyNow(socialCaption(), "Caption copied: paste it into your post");
     const prev = existingPost();
-    const link = prev ? prev.url : LINKS.repo;
-    if (prev || !canPost()) {
-      if (target === "linkedin") copyNow(socialCaption(), "Caption copied: paste it into your post");
-      finishShare(target, link, null, false);
-      return;
+    if (prev || !canPost()) { finishShare(target, prev ? prev.url : LINKS.repo, null, false); return; }
+    const win = target !== "copy" && !isTouch() ? openBlankPopup() : null;
+    setShareBusy(true);
+    let rec = null;
+    try { rec = await raceTimeout(ensurePost(POST_TIMEOUT_MS), SHARE_WAIT_MS); } catch (err) { rec = null; }
+    setShareBusy(false);
+    const link = rec ? rec.url : LINKS.repo;
+    let copied = false;
+    if (target === "copy") copied = await copyQuiet(link);
+    else if (!finishShare(target, link, win, true)) shareUi.cont = { target: target, url: INTENTS.buildIntent(target, socialCaption(), link) };
+    refreshShareSheet();
+    if (rec) {
+      const what = target === "copy" ? (copied ? "Card link copied" : "Card link created: copy it below") : target === "linkedin" ? "Caption copied · card link created" : "Card link created";
+      offerUndo(rec, what);
+    } else if (target === "copy") {
+      showToast(copied ? "Leaderboard unreachable: copied the repo link instead" : "Couldn't copy. Copy the link below.", 4200);
+    } else {
+      showToast("Leaderboard unreachable: shared the " + LINKS.short + " link instead", 4200);
     }
-    openPost({ target: target });
+  }
+
+  // "More…": the OS share sheet with this slide's image and, when there is one, the card link.
+  async function shareNative() {
+    let rec = existingPost();
+    if (!rec && canPost()) {
+      setShareBusy(true);
+      try { rec = await raceTimeout(ensurePost(POST_TIMEOUT_MS), SHARE_WAIT_MS); } catch (_) { rec = null; }
+      setShareBusy(false);
+      refreshShareSheet();
+    }
+    const c = currentSlideCanvas() || withPrivacy(true, renderReceiptSquare);
+    const file = new File([await canvasBlob(c)], fileName("story"), { type: "image/png" });
+    const payload = rec ? { title: "My WorkWrapped " + YEAR, text: socialCaption(), url: rec.url } : { title: "My WorkWrapped " + YEAR, text: shareCaption() };
+    try {
+      if (navigator.canShare && navigator.canShare(Object.assign({ files: [file] }, payload))) await navigator.share(Object.assign({ files: [file] }, payload));
+      else await navigator.share(payload);
+    } catch (err) {
+      // The wait for the post can use up the tap's user activation: the card is ready now, so a
+      // second tap shares it straight away.
+      if (err && err.name === "NotAllowedError" && rec) { showToast("Card link ready: tap More… again to share it", 4200); return; }
+      throw err;
+    }
   }
 
   // Instagram has no web intent: share the 9:16 PNG via the OS sheet on phones; on desktops save it
@@ -4664,10 +4845,15 @@
         return;
       }
     }
+    // Desktop: the QR carries the card link, so make sure there is one (silently, same rules as above).
+    const pending = !existingPost() && canPost() ? raceTimeout(ensurePost(POST_TIMEOUT_MS), SHARE_WAIT_MS).catch(() => null) : Promise.resolve(null);
     await downloadCanvas(c, fileName("story"));
+    const rec = await pending;
     renderIgPanel();
+    if (rec) offerUndo(rec, "Card link created");
   }
   function renderIgPanel() {
+    shareView = "ig";
     const prev = existingPost();
     const link = prev ? prev.url : LINKS.repo;
     const qr = QR.dataUrl(link, 5);
@@ -4775,10 +4961,11 @@
       downloadCanvas(canvas, name);
     }
   }
-  async function copyText(text, okMsg) {
+  // Copies without a toast; resolves to whether it worked.
+  async function copyQuiet(text) {
     try {
       await navigator.clipboard.writeText(text);
-      showToast(okMsg || "Copied");
+      return true;
     } catch (_) {
       const ta = document.createElement("textarea");
       ta.value = text;
@@ -4788,26 +4975,48 @@
       let ok = false;
       try { ok = document.execCommand("copy"); } catch (__) {}
       ta.remove();
-      showToast(ok ? (okMsg || "Copied") : "Couldn't copy. Select the text and copy it manually.");
+      return ok;
     }
+  }
+  async function copyText(text, okMsg) {
+    const ok = await copyQuiet(text);
+    showToast(ok ? (okMsg || "Copied") : "Couldn't copy. Select the text and copy it manually.");
+  }
+
+  // UI state of the Share sheet that survives re-renders.
+  const shareUi = { sentOpen: false, busy: false, postBusy: false, postErr: "", cont: null };
+  let shareView = "main";
+  function setShareBusy(on) {
+    shareUi.busy = on;
+    $("shareSheet").querySelectorAll(".soc").forEach((b) => { b.disabled = on; });
+  }
+  function refreshShareSheet() {
+    if ($("shareScrim").classList.contains("open") && shareView === "main") renderShareSheet();
   }
 
   function renderShareSheet() {
+    shareView = "main";
     const safe = state.exportSafe;
     const n = exportSlides().length;
     const canNative = typeof navigator.share === "function";
+    const cont = shareUi.cont;
     $("shareSheet").innerHTML = `
       <div class="sheet-head"><div class="sheet-title">Share your ${esc(YEAR)}</div><button type="button" class="sheet-close" data-close aria-label="Close">&#10005;</button></div>
       <div class="soc-row" role="group" aria-label="Share to">
-        ${SOCIAL.map((x) => `<button type="button" class="soc" data-act="soc" data-soc="${x.id}" data-label="${esc(x.label)}" aria-label="${esc(x.label)}">${SOC_ICONS[x.id]}</button>`).join("")}
-        ${canNative ? `<button type="button" class="soc" data-act="native" data-soc="more" data-label="More&hellip;" aria-label="More share options">${SOC_ICONS.more}</button>` : ""}
+        ${SOCIAL.map((x) => `<button type="button" class="soc" data-act="soc" data-soc="${x.id}" data-label="${esc(x.label)}" aria-label="${esc(x.label)}"${shareUi.busy ? " disabled" : ""}>${SOC_ICONS[x.id]}</button>`).join("")}
+        ${canNative ? `<button type="button" class="soc" data-act="native" data-soc="more" data-label="More&hellip;" aria-label="More share options"${shareUi.busy ? " disabled" : ""}>${SOC_ICONS.more}</button>` : ""}
       </div>
       <p class="soc-note">${socNote()}</p>
+      ${canPost() ? `<div class="sent-box" id="sentBox"${shareUi.sentOpen ? "" : " hidden"}>
+        <pre class="json-box" aria-label="Exact JSON sent">${esc(JSON.stringify(sharePayload(), null, 2))}</pre>
+        <p>The exact JSON sent to <span style="font-family:var(--font-mono);color:#fff;">${esc(LINKS.leaderboard.replace(/^https?:\/\//, ""))}</span> (plus a share-safe 1200&times;630 preview image), always share-safe whatever the toggle says. Numbers and fixed labels only: no names, paths, repos, sites, queries, meetings or job-hunt data. The card stays unlisted unless you put it on the public board.</p>
+      </div>` : ""}
+      ${cont ? `<div class="share-cont"><a class="btn go" href="${esc(cont.url)}" target="_blank" rel="noopener noreferrer" data-act="cont">Continue to ${esc(SOCIAL_LABEL[cont.target] || "share")} &rarr;</a></div>` : ""}
       <div class="safe-row${safe ? "" : " off"}">
         <div><b>Share-safe ${safe ? "ON" : "OFF"}</b><span>${safe ? "Names, sites, queries, meeting titles & job-hunt beats are hidden in exports." : "Exports will show real names, sites and queries. Double-check before posting."}</span></div>
         <button type="button" class="switch" role="switch" aria-checked="${safe ? "true" : "false"}" aria-label="Share-safe exports" data-act="safe"></button>
       </div>
-      ${LINKS.leaderboard ? `<button type="button" class="primary-action" data-act="post"><span>Post to leaderboard</span><small>unlisted link &middot; numbers only &rarr;</small></button>` : ""}
+      ${postPanel()}
       <div class="action-grid">
         <button type="button" class="action" data-act="slide"><b>This slide</b><span>9:16 &middot; 1080&times;1920</span></button>
         <button type="button" class="action" data-act="receipt"><b>Receipt</b><span>1:1 &middot; 1080&times;1080</span></button>
@@ -4819,13 +5028,35 @@
       <div class="caption-box">${esc(shareCaption())}</div>`;
   }
   function socNote() {
+    const sent = `<button type="button" class="sent-link" data-act="sent" aria-controls="sentBox" aria-expanded="${shareUi.sentOpen ? "true" : "false"}">what's sent?</button>`;
+    if (shareUi.busy) return "Creating your card link&hellip;";
     const prev = existingPost();
-    if (prev) return "Links to your card &middot; " + esc(prev.url.replace(/^https?:\/\//i, ""));
-    if (canPost()) return "Links to an unlisted, numbers-only card (you confirm the first post)";
+    if (prev) return "Links to your unlisted card &middot; " + sent;
+    if (canPost()) return "Shares an unlisted, numbers-only card &middot; " + sent;
     return "Links to " + esc(LINKS.short) + (DATA.is_demo ? " &middot; demo decks don't post" : "");
+  }
+  // Compact "Post to leaderboard" row, or the post outcome: card link, with "Post publicly with
+  // GitHub" as the primary action and "Keep unlisted" to dismiss it.
+  function postPanel() {
+    if (!canPost()) return "";
+    const prev = existingPost();
+    if (!prev) {
+      return `<button type="button" class="post-mini" data-act="post"${shareUi.postBusy ? " disabled" : ""}><b>${shareUi.postBusy ? "Posting&hellip;" : "Post to leaderboard"}</b><span>unlisted card &middot; numbers only</span></button>
+        ${shareUi.postErr ? `<p class="err" style="margin:-4px 0 10px;">${esc(shareUi.postErr)}</p>` : ""}`;
+    }
+    const claim = safeHttpUrl(prev.claim);
+    const fresh = !!claim && !prev.kept;
+    return `<div class="post-card">
+        <div class="post-card-top"><span>${fresh ? "Posted &middot; unlisted card" : "Your unlisted card"}</span><button type="button" class="quiet-link" data-act="unpost">remove card</button></div>
+        <div class="result-link"><input type="text" readonly value="${esc(prev.url)}" aria-label="Card link" /><button type="button" class="btn" data-act="copycard">Copy</button></div>
+        ${fresh ? `<div class="row-btns"><a class="btn go" data-act="claim" href="${esc(claim)}" target="_blank" rel="noopener noreferrer">Post publicly with GitHub &rarr;</a><button type="button" class="btn" data-act="keep">Keep unlisted</button></div>`
+          : claim ? `<a class="quiet-a" data-act="claim" href="${esc(claim)}" target="_blank" rel="noopener noreferrer">Post it publicly with GitHub &rarr;</a>` : ""}
+      </div>`;
   }
   function openShare() {
     if (!state.introDone) finishIntro();
+    shareUi.cont = null;
+    shareUi.postErr = "";
     renderShareSheet();
     openScrim("shareScrim");
   }
@@ -4866,16 +5097,40 @@
       } else if (act === "caption") {
         await copyText(shareCaption(), "Caption copied (with install link)");
       } else if (act === "native") {
-        const c = currentSlideCanvas() || withPrivacy(true, renderReceiptSquare);
-        const blob = await canvasBlob(c);
-        const file = new File([blob], fileName("story"), { type: "image/png" });
-        const payload = { title: "My WorkWrapped " + YEAR, text: shareCaption() };
-        if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share(Object.assign({ files: [file] }, payload));
-        else await navigator.share(payload);
-      } else if (act === "post") {
-        openPost();
+        if (shareUi.busy) return;
+        await shareNative();
       } else if (act === "soc") {
+        if (shareUi.busy) return;
         await shareTo(t.getAttribute("data-soc"));
+      } else if (act === "sent") {
+        shareUi.sentOpen = !shareUi.sentOpen;
+        const box = $("sentBox");
+        if (box) box.hidden = !shareUi.sentOpen;
+        t.setAttribute("aria-expanded", shareUi.sentOpen ? "true" : "false");
+      } else if (act === "post") {
+        if (shareUi.postBusy) return;
+        shareUi.postBusy = true;
+        shareUi.postErr = "";
+        renderShareSheet();
+        try { await ensurePost(POST_TIMEOUT_MS); } catch (err) { shareUi.postErr = postErrMsg(err); }
+        shareUi.postBusy = false;
+        refreshShareSheet();
+      } else if (act === "copycard") {
+        const prev = existingPost();
+        if (prev) await copyText(prev.url, "Card link copied");
+      } else if (act === "keep") {
+        const prev = existingPost();
+        if (prev) { updatePost(prev.id, { kept: true }); renderShareSheet(); showToast("Kept unlisted: only people with the link can see it"); }
+      } else if (act === "claim") {
+        // Let the link open, then fold the prompt away.
+        const prev = existingPost();
+        if (prev) setTimeout(() => { updatePost(prev.id, { kept: true }); refreshShareSheet(); }, 0);
+      } else if (act === "unpost") {
+        const prev = existingPost();
+        if (prev) await removePost(prev);
+      } else if (act === "cont") {
+        shareUi.cont = null;
+        setTimeout(refreshShareSheet, 0);
       } else if (act === "back") {
         renderShareSheet();
       } else if (act === "igsave") {
@@ -4986,108 +5241,100 @@
     } catch (err) { console.error("link card render failed", err); return null; }
   }
 
-  // opts.target (x | linkedin | whatsapp | copy): after a successful post, continue straight to it.
-  function openPost(opts) {
-    if (!LINKS.leaderboard) return;
-    const cont = opts && opts.target ? opts.target : "";
-    const contLabel = SOCIAL_LABEL[cont] || "";
+  // How long a share tap waits for the card link before sharing the repo link instead, and the
+  // overall cap for a post (an explicit "Post to leaderboard" tap waits for this one).
+  const SHARE_WAIT_MS = 4000;
+  const POST_TIMEOUT_MS = 20000;
+  function raceTimeout(p, ms) {
+    let timer = null;
+    const t = new Promise((_, reject) => { timer = setTimeout(() => reject({ kind: "timeout" }), ms); });
+    return Promise.race([p, t]).finally(() => clearTimeout(timer));
+  }
+  function updatePost(id, patch) {
+    const all = loadPosts().map((r) => (r && r.id === id ? Object.assign({}, r, patch) : r));
+    LS.set(KEY_POSTS, JSON.stringify(all.slice(-20)));
+  }
+
+  // The only network write: POST the share-safe payload (sharePayload(), always share-safe whatever
+  // the toggle) plus the share-safe 1200x630 link card. Resolves to the saved post record.
+  async function postCard(timeoutMs) {
     const card = sharePayload();
     const key = postKey(card);
-    $("postSheet").innerHTML = `
-      <div class="sheet-head"><div class="sheet-title">${cont ? "Post your card, then share" : "Post to leaderboard"}</div><button type="button" class="sheet-close" data-close aria-label="Close">&#10005;</button></div>
-      ${cont ? `<p class="note" style="color:#fff;">Your ${esc(contLabel === "Copy link" ? "link" : contLabel + " post")} will link to an unlisted card with the numbers below. One-time: later shares reuse it.</p>` : ""}
-      <p class="note">This is the <b>exact</b> JSON that will be sent to <span style="font-family:var(--font-mono);color:#fff;">${esc(LINKS.leaderboard.replace(/^https?:\/\//, ""))}</span>. Numbers and fixed labels only: no names, paths, repos, sites, queries, meetings or job-hunt data.</p>
-      <pre class="json-box">${esc(JSON.stringify(card, null, 2))}</pre>
-      <label class="check-row"><input type="checkbox" id="postImg" checked /> attach a 1200&times;630 share-safe preview image</label>
-      <div class="row-btns"><button type="button" class="btn go" id="postSend">${cont ? "Post &amp; open " + esc(contLabel === "Copy link" ? "link" : contLabel) : "Post (unlisted link)"}</button>${cont ? `<button type="button" class="btn" id="postSkip">Share without posting</button>` : ""}<button type="button" class="btn" data-close>Cancel</button></div>
-      <div id="postResult"></div>`;
-    const send = $("postSend");
-    const skip = $("postSkip");
-    // Continue to the chosen target; if a popup can't be opened any more, offer a plain link.
-    const proceed = (link, win, out) => {
-      if (finishShare(cont, link, win, true)) return;
-      const url = INTENTS.buildIntent(cont, socialCaption(), link);
-      out.insertAdjacentHTML("beforeend", `<p class="note" style="margin-top:10px;"><a class="btn go" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Continue to ${esc(contLabel)} &rarr;</a></p>`);
-    };
-    if (skip) skip.addEventListener("click", () => {
-      if (cont === "linkedin") copyNow(socialCaption(), "Caption copied: paste it into your post");
-      closeSheets();
-      finishShare(cont, LINKS.repo, null, false);
+    const body = { card: card };
+    const og = linkCardDataUrl();
+    if (og) body.og_png = og;
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const to = setTimeout(() => ctrl && ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(LINKS.leaderboard + "/api/cards", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+        credentials: "omit",
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      let data = null;
+      try { data = await res.json(); } catch (_) {}
+      if (!res.ok) throw { kind: "http", status: res.status, msg: data && (data.error || data.message) };
+      const url = safeHttpUrl(data && data.url);
+      if (!url) throw { kind: "http", status: res.status, msg: "the server answered without a link" };
+      const rec = { id: String(data.id || ""), delete_token: String(data.delete_token || ""), url: url, claim: safeHttpUrl(data.claim_url), at: Date.now(), hash: key };
+      if (rec.id && rec.delete_token) savePost(rec);
+      return rec;
+    } finally {
+      clearTimeout(to);
+    }
+  }
+  // Reuses this report's card, or an in-flight post, so taps never create duplicates.
+  let postInFlight = null;
+  function ensurePost(timeoutMs) {
+    const prev = existingPost();
+    if (prev) return Promise.resolve(prev);
+    if (!canPost()) return Promise.reject({ kind: "none" });
+    if (!postInFlight) postInFlight = postCard(timeoutMs).finally(() => { postInFlight = null; });
+    return postInFlight;
+  }
+  function postErrMsg(err) {
+    if (err && (err.name === "AbortError" || err.kind === "timeout")) return "The leaderboard took too long to answer. Nothing was posted; try again in a bit.";
+    if (err && err.kind === "http") return "The leaderboard said no (HTTP " + err.status + ")" + (err.msg ? ": " + String(err.msg).slice(0, 160) : "") + ".";
+    return "Couldn't reach the leaderboard. You might be offline or it might be down. Nothing was sent.";
+  }
+
+  async function removePost(rec) {
+    try {
+      const r = await fetch(LINKS.leaderboard + "/api/cards/" + encodeURIComponent(String(rec.id)), {
+        method: "DELETE",
+        headers: { authorization: "Bearer " + String(rec.delete_token) },
+        credentials: "omit"
+      });
+      if (!r.ok && r.status !== 404) throw new Error("HTTP " + r.status);
+      forgetPost(String(rec.id));
+      refreshShareSheet();
+      showToast("Card removed: its link no longer works", 3600);
+      return true;
+    } catch (_) {
+      showToast("Couldn't remove it right now. Try again from the Share sheet.", 4200);
+      return false;
+    }
+  }
+
+  // "Card link created · Undo" for ~8 s after a silent post; Undo deletes the card.
+  function offerUndo(rec, msg) {
+    if (!rec || !rec.id || !rec.delete_token) { showToast(msg, 3600); return; }
+    toastEl.textContent = msg + " · ";
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "toast-undo";
+    b.textContent = "Undo";
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toastEl.classList.remove("show", "act");
+      removePost(rec);
     });
-    send.addEventListener("click", async () => {
-      // Synchronous part of the click: copy the LinkedIn caption, open the popup placeholder.
-      let win = null;
-      if (cont && cont !== "copy") {
-        if (cont === "linkedin") copyNow(socialCaption(), "Caption copied: paste it into your post");
-        if (!isTouch()) win = openBlankPopup();
-      }
-      if (skip) skip.style.display = "none";
-      send.disabled = true;
-      send.textContent = "Posting…";
-      const out = $("postResult");
-      out.innerHTML = "";
-      const body = { card: card };
-      if ($("postImg").checked) { const og = linkCardDataUrl(); if (og) body.og_png = og; }
-      const ctrl = typeof AbortController === "function" ? new AbortController() : null;
-      const to = setTimeout(() => ctrl && ctrl.abort(), 20000);
-      try {
-        const res = await fetch(LINKS.leaderboard + "/api/cards", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
-          credentials: "omit",
-          signal: ctrl ? ctrl.signal : undefined
-        });
-        let data = null;
-        try { data = await res.json(); } catch (_) {}
-        if (!res.ok) throw { kind: "http", status: res.status, msg: data && (data.error || data.message) };
-        const url = safeHttpUrl(data && data.url);
-        if (!url) throw { kind: "http", status: res.status, msg: "the server answered without a link" };
-        const claim = safeHttpUrl(data.claim_url);
-        if (data.id && data.delete_token) savePost({ id: String(data.id), delete_token: String(data.delete_token), url: url, at: Date.now(), hash: key });
-        send.style.display = "none";
-        $("postSheet").querySelectorAll(".row-btns [data-close]").forEach((b) => { b.textContent = "Done"; });
-        out.innerHTML = `
-          <p class="note" style="margin-top:12px;color:#d9f99d;font-weight:700;">Posted. Your unlisted card:</p>
-          <div class="result-link"><input id="postUrl" type="text" readonly value="${esc(url)}" aria-label="Card link" /><button type="button" class="btn go" id="postCopy">Copy</button></div>
-          ${claim ? `<a class="quiet-a" href="${esc(claim)}" target="_blank" rel="noopener noreferrer">Put it on the public board with GitHub &rarr;</a><br/>` : ""}
-          ${data.id && data.delete_token ? `<button type="button" class="quiet-link" id="postDelete" style="margin-top:10px;">remove this card</button>` : ""}`;
-        $("postCopy").addEventListener("click", () => copyText(url, "Link copied"));
-        if (cont) proceed(url, win, out);
-        const del = $("postDelete");
-        if (del) del.addEventListener("click", async () => {
-          del.disabled = true;
-          try {
-            const r = await fetch(LINKS.leaderboard + "/api/cards/" + encodeURIComponent(String(data.id)), {
-              method: "DELETE",
-              headers: { authorization: "Bearer " + String(data.delete_token) },
-              credentials: "omit"
-            });
-            if (!r.ok) throw new Error("HTTP " + r.status);
-            forgetPost(String(data.id));
-            out.innerHTML = `<p class="note" style="margin-top:12px;">Card removed from the leaderboard.</p>`;
-          } catch (err) {
-            del.disabled = false;
-            showToast("Couldn't remove it right now. Try again in a moment.");
-          }
-        });
-      } catch (err) {
-        send.disabled = false;
-        send.textContent = "Try again";
-        let msg;
-        if (err && err.name === "AbortError") msg = "The leaderboard took too long to answer. Nothing was posted; try again in a bit.";
-        else if (err && err.kind === "http") msg = "The leaderboard said no (HTTP " + err.status + ")" + (err.msg ? ": " + String(err.msg).slice(0, 160) : "") + ".";
-        else msg = "Couldn't reach the leaderboard. You might be offline or it might be down. Nothing was sent.";
-        out.innerHTML = `<p class="err">${esc(msg)}</p>`;
-        if (cont) {
-          out.insertAdjacentHTML("beforeend", `<p class="note" style="margin-top:6px;">Shared the ${esc(LINKS.short)} link instead.</p>`);
-          proceed(LINKS.repo, win, out);
-        }
-      } finally {
-        clearTimeout(to);
-      }
-    });
-    openScrim("postScrim");
+    toastEl.appendChild(b);
+    toastEl.classList.add("show", "act");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show", "act"), 8000);
   }
 
   // =========================================================================
@@ -5120,7 +5367,7 @@
   if (PARAMS.get("music") === "on" || PARAMS.get("music") === "open") { setMusic(true, { persist: false }); if (PARAMS.get("music") === "open") setPopover(true); }
   if (PARAMS.get("open") === "share") openShare();
   if (PARAMS.get("open") === "hook") openHookEditor();
-  if (PARAMS.get("open") === "post") openPost();
+  if (PARAMS.get("open") === "post") openShare();
   if (PARAMS.get("debug") === "1") {
     window.__ww = {
       exportSlide: (i, safe) => withPrivacy(safe !== false, () => { const l = buildSlides(safe !== false); return l[i] ? drawSlideCanvas(l[i], i, l.length).toDataURL("image/png") : null; }),

@@ -157,6 +157,86 @@ mod tests {
     }
 
     #[test]
+    fn share_targets_share_in_one_tap_without_a_confirm_modal() {
+        // The post-confirmation modal is gone: share targets post silently and share right away.
+        for gone in [
+            "function openPost(",
+            "openPost(",
+            "postScrim",
+            "postSheet",
+            "postSend",
+            "postSkip",
+        ] {
+            assert!(!STORY_TEMPLATE.contains(gone), "template still has {gone}");
+        }
+        for f in ["shareTo", "shareNative", "shareInstagram"] {
+            let body = js_fn_body(f);
+            assert!(!body.contains("openScrim"), "{f} must not open a modal");
+            assert!(
+                body.contains("raceTimeout(ensurePost(POST_TIMEOUT_MS), SHARE_WAIT_MS)"),
+                "{f} must cap the wait for the card link"
+            );
+        }
+        let share_to = js_fn_body("shareTo");
+        assert!(
+            share_to.contains("openBlankPopup()"),
+            "desktop popup opened on the tap"
+        );
+        assert!(
+            share_to.contains(": LINKS.repo"),
+            "falls back to the repo link"
+        );
+        assert!(
+            share_to.contains("offerUndo(rec"),
+            "offers Undo after a silent post"
+        );
+        assert!(STORY_TEMPLATE.contains("const SHARE_WAIT_MS = 4000;"));
+        // What is posted is always the share-safe payload and image, whatever the toggle says.
+        let post = js_fn_body("postCard");
+        assert!(post.contains("const card = sharePayload();"));
+        assert!(post.contains("linkCardDataUrl()"));
+        assert!(!post.contains("exportSafe") && !post.contains("state.privacy"));
+        assert!(js_fn_body("linkCardDataUrl").contains("withPrivacy(true"));
+        // The JSON preview and the GitHub claim stay reachable in the sheet.
+        assert!(js_fn_body("socNote").contains("what's sent?"));
+        let panel = js_fn_body("postPanel");
+        assert!(panel.contains("Post publicly with GitHub"));
+        assert!(panel.contains("Keep unlisted"));
+    }
+
+    #[test]
+    fn receipt_rows_never_clip_the_value() {
+        // label (shrinks, ellipsizes) · leader (flexes) · value (never shrinks).
+        assert!(STORY_TEMPLATE.contains(".receipt-line-v { font-weight: 900; color: #111827; flex: none; white-space: nowrap; }"));
+        assert!(STORY_TEMPLATE.contains(".receipt-line-dots { flex: 1 1 0;"));
+        assert!(js_fn_body("fitSlide").contains("fitReceipt(slideRootEl)"));
+        // Every Rust headline_stats label has a short form for narrow rows.
+        for label in [
+            "screenshots hoarded",
+            "late-night page loads",
+            "bookmark graveyard",
+            "pages visited",
+            "agent prompts sent",
+            "est. token spend",
+            "zombie mcp tax",
+            "dead artifact tax",
+            "abandoned startups",
+            "longest uptime streak",
+            "crashes survived",
+            "sleep/wake cycles",
+        ] {
+            assert!(
+                STORY_TEMPLATE.contains(&format!("\"{label}\": \"")),
+                "no short label for {label}"
+            );
+        }
+        // The canvas never truncates a value (only the label, after all shorter forms).
+        let cv = js_fn_body("cvReceiptPaper");
+        assert!(!cv.contains("truncateText(ctx, st.value"));
+        assert!(cv.contains("fm.compact"));
+    }
+
+    #[test]
     fn escapes_closing_script_tags_and_line_separators() {
         let report = sample_report_with_hazards();
         let html = render_html(&report);

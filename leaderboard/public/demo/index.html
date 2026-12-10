@@ -496,14 +496,18 @@
   .receipt-arch-lbl { font-size: 8.5px; letter-spacing: 0.16em; color: #d1d5db; }
   .receipt-arch-val { font-size: 13px; font-weight: 900; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .receipt-lines { display: flex; flex-direction: column; gap: 4px; border-bottom: 1.5px dashed #333; padding-bottom: 8px; }
-  .receipt-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 10.5px; min-width: 0; }
-  .receipt-line-k { color: #374151; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+  /* label (shrinks, ellipsizes) · dotted leader (flexes, min ~2 dots) · value (never shrinks or clips) */
+  .receipt-line { display: flex; align-items: baseline; font-size: 10.5px; min-width: 0; }
+  .receipt-line-k { color: #374151; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
   .receipt-line-act { font-size: 8.5px; font-weight: 800; color: #6b7280; margin-right: 4px; }
-  .receipt-line-v { font-weight: 900; color: #111827; flex-shrink: 0; }
+  .receipt-line-dots { flex: 1 1 0; min-width: 8px; margin: 0 4px; border-bottom: 2px dotted #a8a29e; transform: translateY(-3px); }
+  .receipt-line-v { font-weight: 900; color: #111827; flex: none; white-space: nowrap; }
+  .receipt-paper.rl-noact .receipt-line-act { display: none; }
+  .receipt-paper.rl-tight .receipt-line { font-size: 9.5px; }
   .receipt-totals { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 900; }
   .receipt-qr { display: flex; align-items: center; gap: 12px; }
   .receipt-qr img { width: 74px; height: 74px; image-rendering: pixelated; flex-shrink: 0; }
-  .receipt-qr-text { font-size: 9.5px; line-height: 1.45; color: #374151; min-width: 0; overflow-wrap: anywhere; }
+  .receipt-qr-text { font-size: 9.5px; line-height: 1.45; color: #374151; min-width: 0; overflow-wrap: normal; }
   .receipt-qr-text b { display: block; font-size: 11px; color: #111827; letter-spacing: 0.06em; }
   .receipt-foot { text-align: center; font-size: 9px; color: #4b5563; letter-spacing: 0.06em; }
 
@@ -647,12 +651,32 @@
   .safe-row.off { background: rgba(251,113,133,0.1); border-color: rgba(251,113,133,0.4); }
   .safe-row b { font-size: 12.5px; display: block; }
   .safe-row span { font-size: 10.5px; color: var(--muted); }
-  .primary-action {
-    appearance: none; width: 100%; border: 0; cursor: pointer; border-radius: 14px; padding: 13px 14px; margin-bottom: 10px;
-    background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #1c1302; font-weight: 900; font-size: 14px;
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  /* Leaderboard post: a compact secondary row, then the post outcome (claim is the primary CTA). */
+  .post-mini {
+    appearance: none; width: 100%; cursor: pointer; border-radius: 12px; padding: 8px 12px; margin-bottom: 10px;
+    border: 1px solid rgba(255,255,255,0.13); background: rgba(255,255,255,0.04); color: #fff;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; text-align: left;
   }
-  .primary-action small { font-weight: 700; font-size: 11px; opacity: 0.75; }
+  .post-mini:hover { background: rgba(255,255,255,0.09); border-color: rgba(251,191,36,0.55); }
+  .post-mini b { font-weight: 800; }
+  .post-mini span { font-size: 10.5px; color: var(--dim); font-family: var(--font-mono); }
+  .post-mini[disabled] { opacity: 0.6; cursor: progress; }
+  .post-card { margin-bottom: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(163,255,18,0.06); border: 1px solid rgba(163,255,18,0.3); }
+  .post-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 800; color: #d9f99d; }
+  .post-card .result-link { margin-top: 8px; }
+  .post-card .result-link input { padding: 8px 10px; font-size: 11.5px; }
+  .post-card .result-link .btn { padding: 8px 12px; }
+  .post-card .row-btns { margin-top: 10px; }
+  .post-card .row-btns .btn { flex: 1 1 auto; text-align: center; justify-content: center; padding: 10px 11px; font-size: 12.5px; }
+  .post-card .row-btns .btn.go { flex-grow: 2; }
+  .post-card .quiet-a { margin-top: 8px; font-size: 11.5px; }
+  .post-card .quiet-link { font-size: 11px; }
+  .sent-link { appearance: none; border: 0; background: none; padding: 0; color: var(--muted); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .sent-link:hover { color: #fff; }
+  .sent-box { margin: -6px 0 12px; }
+  .sent-box .json-box { margin: 0 0 6px; max-height: 30dvh; }
+  .sent-box p { margin: 0; font-size: 10.5px; color: var(--dim); line-height: 1.45; }
+  .share-cont { margin: -4px 0 12px; text-align: center; }
   .action-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; }
   .action {
     appearance: none; text-align: left; cursor: pointer; border-radius: 13px; padding: 10px 11px; min-width: 0;
@@ -701,13 +725,13 @@
     border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.08); color: #fff;
   }
   .btn.go { background: linear-gradient(135deg, #a3ff12, #10b981); color: #04120a; border-color: transparent; }
+  a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   .btn[disabled] { opacity: 0.5; cursor: progress; }
   .result-link { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
   .result-link input { flex: 1; min-width: 0; padding: 10px 11px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.16); background: #05070c; color: #fff; font-family: var(--font-mono); font-size: 12px; }
   .quiet-a { display: inline-block; margin-top: 12px; color: var(--muted); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
   .quiet-a:hover { color: #fff; }
   .err { color: #fda4af; font-size: 12px; margin-top: 8px; line-height: 1.4; }
-  .check-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 
   /* Hook editor */
   .hook-ta {
@@ -730,6 +754,8 @@
     box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease; z-index: 80;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.act.show { pointer-events: auto; }
+  .toast-undo { appearance: none; border: 0; background: none; padding: 0 0 0 4px; color: #a3ff12; font: inherit; font-weight: 900; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   .debug-badge { position: fixed; top: 4px; left: 4px; z-index: 99; background: #000; color: #a3ff12; font: 700 11px/1.3 var(--font-mono); padding: 3px 6px; border-radius: 6px; pointer-events: none; }
 
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -767,7 +793,7 @@
 </style>
 </head>
 <body>
-<script id="wrapped-data" type="application/json">{"version":"0.1.0","year":2026,"generated_at":"2026-12-10T20:34:37.911341600Z","is_demo":true,"redacted":false,"host_os":"WorkWrapped Demo OS 2026","host_name":"founder-laptop-pro","scan_duration_ms":412,"act_timings_ms":{"laptop_ms":148,"agents_ms":312,"graveyard_ms":284,"torture_ms":96},"act1_laptop":{"available":true,"browsers_scanned":["Chrome","Arc","Firefox"],"total_visits":68420,"unique_domains":1247,"work_hour_job_hunting_visits":312,"top_job_sites":[{"name":"linkedin.com","count":148},{"name":"levels.fyi","count":74},{"name":"boards.greenhouse.io","count":52},{"name":"teamblind.com","count":38}],"work_hour_shopping_visits":429,"top_shopping_sites":[{"name":"amazon.com","count":211},{"name":"doordash.com","count":118},{"name":"ebay.com","count":54},{"name":"ikea.com","count":46}],"top_domains":[{"name":"github.com","count":14820},{"name":"localhost","count":11390},{"name":"docs.rs","count":6410},{"name":"stackoverflow.com","count":5290},{"name":"youtube.com","count":4870},{"name":"linear.app","count":3940},{"name":"notion.so","count":3120},{"name":"amazon.com","count":2615}],"bookmarks_added_in_year":243,"bookmarks_never_opened":219,"bookmark_graveyard_samples":["Build a Distributed SQL Engine in Rust (Part 1 of 19)","Why Your Sleep Schedule Is Quietly Sabotaging Your Code","Kubernetes The Hard Way — Weekend Self-Study Guide","Zero-Copy Async Parsers Deep Dive","10 Habits of Staff Engineers Who Never Burn Out"],"downloads_total_files":1482,"downloads_total_bytes":34896609280,"screenshot_count":684,"screenshot_bytes":1932735283,"installer_hoard_count":47,"installer_hoard_bytes":11381663334,"final_v2_shame_files":[{"name":"Resume_FINAL_v3_ACTUALLY_FINAL (2).pdf","copies_or_version":5,"size_bytes":412890},{"name":"Q3_Architecture_Diagram_v2_final_FIXED.png","copies_or_version":4,"size_bytes":2845120},{"name":"tax_receipts_2025_FINAL_v4.zip","copies_or_version":4,"size_bytes":18432000},{"name":"deck_board_review_FINAL_FINAL.pptx","copies_or_version":3,"size_bytes":14920400}],"hourly_activity":[3120,2480,1490,610,240,180,420,1190,2840,4120,4560,4290,3680,4310,4620,4190,3410,2380,1920,2490,3540,4480,4920,5140],"peak_hour":23,"late_night_visits":9842,"friday_afternoon_ratio":0.34,"roast_line":"312 work-hour job-board visits, 429 daytime shopping sprees, and 219 bookmarks you swore you'd read this weekend—your green Slack dot deserves an Oscar.","notes":["Demo dataset — run without --demo to scan your own machine locally."]},"act2_agents":{"available":true,"agents_detected":["Claude Code","Codex","OpenCode"],"sessions_scanned":386,"total_user_prompts":4812,"total_assistant_turns":6190,"total_tokens_reported":148920400,"estimated_spend_usd":428.6,"politeness_by_quarter":[{"quarter":"Q1","prompts":1040,"polite_rate_pct":74.2,"rage_rate_pct":2.1},{"quarter":"Q2","prompts":1218,"polite_rate_pct":48.6,"rage_rate_pct":9.4},{"quarter":"Q3","prompts":1294,"polite_rate_pct":21.3,"rage_rate_pct":24.8},{"quarter":"Q4","prompts":1260,"polite_rate_pct":11.8,"rage_rate_pct":37.5}],"polite_prompts":1789,"rage_prompts":930,"all_caps_prompts":164,"month_politeness_died":"July 2026","sycophancy_count":1428,"top_apology_phrase":"You're absolutely right!","longest_retry_loop":{"agent":"Claude Code","command_or_tool":"cargo test --workspace","streak":11,"session_label":"payments-migration-2am.jsonl"},"zombie_mcp_servers":[{"server_name":"playwright","config_source":"~/.claude/settings.json","estimated_tokens":6420000,"estimated_usd":19.26},{"server_name":"github","config_source":"~/.claude.json","estimated_tokens":4890000,"estimated_usd":14.67},{"server_name":"sentry","config_source":".mcp.json","estimated_tokens":2940000,"estimated_usd":8.82}],"zombie_mcp_estimated_tokens":14250000,"zombie_mcp_estimated_usd":42.75,"most_fought_over_files":[{"name":"src/auth/session.rs","count":64},{"name":"src/api/billing.ts","count":49},{"name":"Cargo.toml","count":38},{"name":"src/ui/dashboard.tsx","count":33},{"name":"migrations/004_users.sql","count":27}],"human_prompt_chars":1420000,"agent_output_chars":38940000,"top_tools":[{"name":"Read","count":4210},{"name":"Edit","count":3180},{"name":"Bash","count":2640},{"name":"Grep","count":1920},{"name":"Write","count":840}],"roast_line":"Politeness died in July 2026: you watched `cargo test --workspace` fail 11 times in a row while paying $42.75 in context rent for 3 Zombie MCP servers you never called once.","notes":[],"politeness_by_month":[{"month":"Jan","prompts":320,"polite_rate_pct":81.3,"rage_rate_pct":1.2},{"month":"Feb","prompts":340,"polite_rate_pct":74.7,"rage_rate_pct":2.0},{"month":"Mar","prompts":380,"polite_rate_pct":67.9,"rage_rate_pct":3.0},{"month":"Apr","prompts":390,"polite_rate_pct":58.2,"rage_rate_pct":6.4},{"month":"May","prompts":404,"polite_rate_pct":48.8,"rage_rate_pct":9.2},{"month":"Jun","prompts":424,"polite_rate_pct":39.6,"rage_rate_pct":12.3},{"month":"Jul","prompts":418,"polite_rate_pct":24.2,"rage_rate_pct":25.6},{"month":"Aug","prompts":436,"polite_rate_pct":21.1,"rage_rate_pct":24.1},{"month":"Sep","prompts":440,"polite_rate_pct":18.9,"rage_rate_pct":24.8},{"month":"Oct","prompts":446,"polite_rate_pct":14.3,"rage_rate_pct":33.2},{"month":"Nov","prompts":428,"polite_rate_pct":12.1,"rage_rate_pct":37.4},{"month":"Dec","prompts":386,"polite_rate_pct":8.8,"rage_rate_pct":42.5}],"sampled":false},"act3_graveyard":{"available":true,"repos_scanned":43,"total_commits_in_year":1648,"weekend_startups_abandoned":9,"abandoned_repo_names":["ai-calendar-killer","rust-notion-clone","stealth-saas-v2","local-rag-notes","micro-crm-weekend","terminal-spotify-3d"],"total_stashes":37,"oldest_stash":{"repo_name":"billing-core","message":"temp auth refactor","age_days":294,"date_str":"2026-02-19"},"low_effort_commits":418,"swear_commits":63,"late_night_commits":342,"revert_commits":29,"commit_madness_samples":["please work i have a family","wip","fix fix actual fix for real this time","why is CI red it passed on my machine","do not touch this regex or you are fired","asdfasdf"],"dead_artifact_bytes":19542101196,"total_artifact_bytes":27917287424,"heaviest_dead_repos":[{"repo_name":"rust-notion-clone","artifact_kind":"target","bytes":8912057139,"days_untouched":142},{"repo_name":"ai-calendar-killer","artifact_kind":"node_modules","bytes":5261334937,"days_untouched":188},{"repo_name":"local-rag-notes","artifact_kind":".venv","bytes":3543348019,"days_untouched":117},{"repo_name":"stealth-saas-v2","artifact_kind":"node_modules","bytes":1825361101,"days_untouched":96}],"shell_histories_scanned":["~/.zsh_history","ConsoleHost_history.txt"],"total_shell_commands":19480,"top_commands":[{"name":"git","count":4920},{"name":"cargo","count":3410},{"name":"rg","count":1890},{"name":"docker","count":1240},{"name":"pnpm","count":1110},{"name":"ssh","count":740}],"typo_hall_of_fame":[{"name":"gti","count":142},{"name":"sl","count":89},{"name":"dcoker","count":44},{"name":"crago","count":37},{"name":"pytohn","count":29}],"force_push_count":41,"rm_rf_count":186,"kill_9_count":73,"roast_line":"18.2 GB of orphaned `target/` and `node_modules/` across 9 dead weekend startups, plus a 294-day-old stash that legally qualifies for squatter's rights.","notes":[],"agent_authored_commits":517,"agent_commit_signers":[{"name":"Claude","count":342},{"name":"Codex","count":131},{"name":"Copilot","count":44}]},"act4_torture":{"available":true,"current_uptime_hours":164.5,"longest_uptime_streak_days":23.4,"total_sleep_wake_cycles":418,"unexpected_reboots_or_crashes":11,"low_battery_cliffhangers":27,"latest_lid_close_time":"03:47 AM (Oct 14)","cpu_brand":"AMD Ryzen 9 9950X 16-Core Processor","total_ram_gb":64.0,"repeated_search_amnesia":[{"name":"git undo last commit","count":19},{"name":"tar extract gz flags","count":14},{"name":"center a div css","count":11},{"name":"rust borrow checker lifetime elision","count":9},{"name":"regex match multiline","count":8},{"name":"kill process on port 3000","count":7},{"name":"crontab every 15 minutes","count":6},{"name":"convert timestamp to utc python","count":5}],"longest_rabbit_hole":{"domain":"docs.rs","consecutive_pages":47,"date_label":"Oct 14, 2026"},"wikipedia_or_docs_spirals":34,"ics_files_scanned":3,"total_meetings":618,"total_meeting_hours":412.0,"recurring_meetings":441,"friday_after_4pm_ambushes":14,"back_to_back_marathons":39,"busiest_meeting_day":"Wed, Oct 14 (8 meetings)","top_meeting_title":"Quick Sync (Never Quick)","roast_line":"Survived 412.0 hours of meetings (14 Friday 4pm ambushes) and Googled \"git undo last commit\" 19 times while refusing to reboot for 23.4 straight days.","notes":[]},"finale":{"archetype_title":"The Polite-Turned-Ferocious Prompt Commander","archetype_subtitle":"Chief AI Supervisor & Sunk-Cost Negotiator","archetype_tagline":"Started the year saying \"please\". By July 2026, it was ALL CAPS and no punctuation.","chaos_score":100,"caffeine_index":100,"badges":[{"icon":"🤖","title":"AI Couple's Counseling","detail":"Politeness flatlined in July 2026 (930 rage prompts and 1,428 agent apologies)"},{"icon":"🤝","title":"Pair Programming Pro","detail":"517 commits co-signed by coding agents (31% of your year)"},{"icon":"🪦","title":"Graveyard Curator","detail":"9 abandoned weekend projects and 18.2 GB of dormant build fossils"},{"icon":"🔥","title":"Live Dangerously","detail":"41 force-pushes, 186 rm -rf invocations and 73 kill -9 verdicts"},{"icon":"🔋","title":"Silicon Endurance","detail":"23.4-day uptime streak, 418 sleep/wake cycles and 11 crashes survived"},{"icon":"📅","title":"Calendar Gladiator","detail":"412 meeting hours, 39 back-to-back marathons and 14 Friday 4pm ambushes"}],"headline_stats":[{"label":"Work-Hour Stealth Tabs","value":"741","act":"Act I"},{"label":"Bookmark Graveyard","value":"219 unread","act":"Act I"},{"label":"Agent Prompts Sent","value":"4,812","act":"Act II"},{"label":"Est. Token Spend","value":"$429","act":"Act II"},{"label":"Dead Artifact Tax","value":"18.2 GB","act":"Act III"},{"label":"Abandoned Startups","value":"9","act":"Act III"},{"label":"Longest Uptime Streak","value":"23.4 days","act":"Act IV"},{"label":"Meeting Time Served","value":"412.0 hrs","act":"Act IV"}],"executive_roast":"19% of your 4,812 prompts were pure rage. The model apologized 1,428 times, which somehow made it worse. And you still found time for 412 hours of meetings.","archetype_emoji":"🫡","archetype_mix":[{"title":"The Polite-Turned-Ferocious Prompt Commander","emoji":"🫡","pct":18.7},{"title":"The 2 AM Vibe-Architect","emoji":"🌙","pct":18.4},{"title":"The Meeting Survivor & Tab Hoarder","emoji":"📅","pct":17.0},{"title":"The Silicon Taskmaster","emoji":"🔋","pct":16.3},{"title":"The Serial Weekend Founder","emoji":"🪦","pct":15.4},{"title":"The Corporate Phantom","emoji":"👻","pct":14.2}],"compliment":"1,648 commits this year. Whatever else happened, you shipped. You never stopped pushing the tools until they worked for you. That's not rage, that's standards.","tiers":[{"metric":"Rage","tier":"Feral","emoji":"🐺"},{"metric":"Politeness","tier":"Courteous","emoji":"🎩"},{"metric":"Spend","tier":"Power User","emoji":"⚡"},{"metric":"Night Owl","tier":"Vampire","emoji":"🧛"},{"metric":"Graveyard","tier":"Serial Starter","emoji":"🚀"},{"metric":"Uptime","tier":"Undead","emoji":"🧟"}],"hooks":[{"id":"politeness_decay","act":"act2","setup":"You started the year 81% polite to your agents. You finished at","value":"9%","value_num":8.8,"punchline":"polite. Politeness officially died in July 2026.","comparison":"A 73-point drop in one year.","score":90.0,"sensitive":false},{"id":"prompts","act":"act2","setup":"This year you sent your coding agents","value":"4,812","value_num":4812.0,"punchline":"prompts. 930 of them were angry.","comparison":"≈ 13 a day, weekends included.","score":85.9,"sensitive":false},{"id":"job_hunting","act":"act1","setup":"Job-board visits during work hours:","value":"312","value_num":312.0,"punchline":"visits, Monday to Friday, 9 to 6. Your green Slack dot stayed on.","comparison":"≈ 6 of them a week.","score":84.1,"sensitive":true},{"id":"agent_commits","act":"act3","setup":"Commits co-signed by your coding agents:","value":"517","value_num":517.0,"punchline":"commits. That's 31% of your 1,648 commits.","comparison":"≈ 10 agent-signed commits a week.","score":83.7,"sensitive":false},{"id":"meetings","act":"act4","setup":"Time served in meetings:","value":"412 hrs","value_num":412.0,"punchline":"across 618 meetings.","comparison":"≈ 10.3 full 40-hour work weeks.","score":82.6,"sensitive":true},{"id":"spend","act":"act2","setup":"Your coding agents quietly ran up an estimated","value":"$429","value_num":428.6,"punchline":"in tokens (estimated at API list prices).","comparison":"≈ 21 months of a $20/month AI subscription.","score":79.0,"sensitive":false},{"id":"rage","act":"act2","setup":"Prompts typed in pure, undiluted rage:","value":"930","value_num":930.0,"punchline":"rage prompts. That's 19% of everything you typed at a model.","comparison":"≈ 3 rage prompts a day, every day of the year.","score":77.8,"sensitive":false},{"id":"late_night_commits","act":"act3","setup":"Commits pushed between midnight and 5 AM:","value":"342","value_num":342.0,"punchline":"late-night commits. 21% of your year happened after midnight.","comparison":"≈ 7 after-midnight commits a week.","score":72.4,"sensitive":false},{"id":"abandoned","act":"act3","setup":"Weekend projects started with total conviction and abandoned within 72 hours:","value":"9","value_num":9.0,"punchline":"side projects. Rest in pieces.","comparison":"≈ one every 5.8 weeks.","score":72.2,"sensitive":false},{"id":"uptime","act":"act4","setup":"Your longest stretch without a reboot:","value":"23.4 days","value_num":23.4,"punchline":"of continuous uptime. Your laptop has slept less than you have.","comparison":"562 hours straight ≈ 40.1 nonstop New York→Tokyo flights (~14 h each).","score":71.3,"sensitive":false},{"id":"sycophancy","act":"act2","setup":"Times your agent apologized or told you you were absolutely right:","value":"1,428","value_num":1428.0,"punchline":"apologies and \"You're absolutely right!\"s.","comparison":"≈ 4 of them a day, every day of the year.","score":70.9,"sensitive":false},{"id":"dead_artifacts","act":"act3","setup":"Build artifacts rotting in repos you haven't touched in 45+ days:","value":"18.2 GB","value_num":18.2,"punchline":"of node_modules, target/ and .venv, guarding nothing.","comparison":"≈ 13,253 floppy disks (1.44 MB each).","score":69.7,"sensitive":false},{"id":"shopping","act":"act1","setup":"Shopping and delivery visits during work hours:","value":"429","value_num":429.0,"punchline":"visits. Procurement would like a word.","comparison":"≈ 8 of them a week.","score":67.4,"sensitive":true},{"id":"tokens","act":"act2","setup":"Tokens your agents chewed through:","value":"148.9M","value_num":148920400.0,"punchline":"tokens read, written and re-read on your behalf.","comparison":"≈ 191 copies of War and Peace (~780k tokens each).","score":65.2,"sensitive":false}],"hook_template":"You started {year} {polite_start_pct}% polite to your agents. You ended it at {polite_end_pct}%.","hook_vars":{"abandoned":"9","agent_commit_pct":"31","agent_commits":"517","archetype":"The Polite-Turned-Ferocious Prompt Commander","archetype_emoji":"🫡","caffeine":"100","caps_prompts":"164","chaos":"100","commits":"1,648","crashes":"11","dead_gb":"18.2","force_pushes":"41","graveyard_tier":"Serial Starter","late_night_commits":"342","late_night_pct":"21","meeting_hours":"412","night_tier":"Vampire","polite_end_pct":"9","polite_pct":"37","polite_prompts":"1,789","polite_start_pct":"81","politeness_tier":"Courteous","prompts":"4,812","prompts_per_day":"13","rage_pct":"19","rage_prompts":"930","rage_tier":"Feral","rm_rf":"186","sessions":"386","spend_tier":"Power User","spend_usd":"$429","stashes":"37","sycophancy":"1,428","tokens":"148.9M","uptime_days":"23.4","uptime_hours":"562","uptime_tier":"Undead","war_and_peace":"191","year":"2026","year_suffix":" in 2026"},"hook":"You started 2026 81% polite to your agents. You ended it at 9%.","share_caption":"I'm The Polite-Turned-Ferocious Prompt Commander 🫡 — politeness down from 81% to 9% and 4,812 prompts to my coding agents in 2026. Get your #WorkWrapped: https://github.com/jagritvats/workwrapped"},"quick_mode":false,"partial_acts":[],"share":{"schema":1,"year":2026,"archetype_title":"The Polite-Turned-Ferocious Prompt Commander","archetype_emoji":"🫡","archetype_mix":[{"title":"The Polite-Turned-Ferocious Prompt Commander","emoji":"🫡","pct":18.7},{"title":"The 2 AM Vibe-Architect","emoji":"🌙","pct":18.4},{"title":"The Meeting Survivor & Tab Hoarder","emoji":"📅","pct":17.0},{"title":"The Silicon Taskmaster","emoji":"🔋","pct":16.3},{"title":"The Serial Weekend Founder","emoji":"🪦","pct":15.4},{"title":"The Corporate Phantom","emoji":"👻","pct":14.2}],"chaos_score":100,"caffeine_index":100,"hook":"You started 2026 81% polite to your agents. You ended it at 9%.","metrics":[{"key":"prompts","label":"Prompts sent","value":4812.0,"display":"4,812 prompts"},{"key":"rage_prompts","label":"Rage prompts","value":930.0,"display":"930 prompts"},{"key":"polite_prompts","label":"Polite prompts","value":1789.0,"display":"1,789 prompts"},{"key":"sycophancy","label":"Agent apologies","value":1428.0,"display":"1,428 apologies"},{"key":"spend_usd","label":"Est. token spend","value":428.6,"display":"$429"},{"key":"tokens","label":"Tokens","value":148920400.0,"display":"148.9M tokens"},{"key":"commits","label":"Commits","value":1648.0,"display":"1,648 commits"},{"key":"agent_commit_pct","label":"Agent co-written commits","value":31.4,"display":"31%"},{"key":"late_night_commits","label":"Commits after midnight","value":342.0,"display":"342 commits"},{"key":"abandoned_startups","label":"Abandoned side projects","value":9.0,"display":"9 projects"},{"key":"dead_artifact_gb","label":"Dead build artifacts","value":18.2,"display":"18.2 GB"},{"key":"stashes","label":"Git stashes","value":37.0,"display":"37 stashes"},{"key":"uptime_days","label":"Longest uptime","value":23.4,"display":"23.4 days"},{"key":"crashes","label":"Crashes survived","value":11.0,"display":"11 crashes"},{"key":"late_night_visits","label":"Late-night page loads","value":9842.0,"display":"9,842 visits"},{"key":"meeting_hours","label":"Meeting hours","value":412.0,"display":"412.0 h"}],"tiers":[{"metric":"Rage","tier":"Feral","emoji":"🐺"},{"metric":"Politeness","tier":"Courteous","emoji":"🎩"},{"metric":"Spend","tier":"Power User","emoji":"⚡"},{"metric":"Night Owl","tier":"Vampire","emoji":"🧛"},{"metric":"Graveyard","tier":"Serial Starter","emoji":"🚀"},{"metric":"Uptime","tier":"Undead","emoji":"🧟"}],"badges":["AI Couple's Counseling","Pair Programming Pro","Graveyard Curator","Live Dangerously","Silicon Endurance","Calendar Gladiator"],"agents":["Claude Code","Codex","OpenCode"]},"links":{"repo_url":"https://github.com/jagritvats/workwrapped","install_cmd":"npx workwrapped","leaderboard_url":"https://wrapped.crossroom.dev"}}</script>
+<script id="wrapped-data" type="application/json">{"version":"0.2.1","year":2026,"generated_at":"2026-12-10T21:24:05.795891500Z","is_demo":true,"redacted":false,"host_os":"WorkWrapped Demo OS 2026","host_name":"founder-laptop-pro","scan_duration_ms":412,"act_timings_ms":{"laptop_ms":148,"agents_ms":312,"graveyard_ms":284,"torture_ms":96},"act1_laptop":{"available":true,"browsers_scanned":["Chrome","Arc","Firefox"],"total_visits":68420,"unique_domains":1247,"work_hour_job_hunting_visits":312,"top_job_sites":[{"name":"linkedin.com","count":148},{"name":"levels.fyi","count":74},{"name":"boards.greenhouse.io","count":52},{"name":"teamblind.com","count":38}],"work_hour_shopping_visits":429,"top_shopping_sites":[{"name":"amazon.com","count":211},{"name":"doordash.com","count":118},{"name":"ebay.com","count":54},{"name":"ikea.com","count":46}],"top_domains":[{"name":"github.com","count":14820},{"name":"localhost","count":11390},{"name":"docs.rs","count":6410},{"name":"stackoverflow.com","count":5290},{"name":"youtube.com","count":4870},{"name":"linear.app","count":3940},{"name":"notion.so","count":3120},{"name":"amazon.com","count":2615}],"bookmarks_added_in_year":243,"bookmarks_never_opened":219,"bookmark_graveyard_samples":["Build a Distributed SQL Engine in Rust (Part 1 of 19)","Why Your Sleep Schedule Is Quietly Sabotaging Your Code","Kubernetes The Hard Way — Weekend Self-Study Guide","Zero-Copy Async Parsers Deep Dive","10 Habits of Staff Engineers Who Never Burn Out"],"downloads_total_files":1482,"downloads_total_bytes":34896609280,"screenshot_count":684,"screenshot_bytes":1932735283,"installer_hoard_count":47,"installer_hoard_bytes":11381663334,"final_v2_shame_files":[{"name":"Resume_FINAL_v3_ACTUALLY_FINAL (2).pdf","copies_or_version":5,"size_bytes":412890},{"name":"Q3_Architecture_Diagram_v2_final_FIXED.png","copies_or_version":4,"size_bytes":2845120},{"name":"tax_receipts_2025_FINAL_v4.zip","copies_or_version":4,"size_bytes":18432000},{"name":"deck_board_review_FINAL_FINAL.pptx","copies_or_version":3,"size_bytes":14920400}],"hourly_activity":[3120,2480,1490,610,240,180,420,1190,2840,4120,4560,4290,3680,4310,4620,4190,3410,2380,1920,2490,3540,4480,4920,5140],"peak_hour":23,"late_night_visits":9842,"friday_afternoon_ratio":0.34,"roast_line":"312 work-hour job-board visits, 429 daytime shopping sprees, and 219 bookmarks you swore you'd read this weekend—your green Slack dot deserves an Oscar.","notes":["Demo dataset — run without --demo to scan your own machine locally."]},"act2_agents":{"available":true,"agents_detected":["Claude Code","Codex","OpenCode"],"sessions_scanned":386,"total_user_prompts":4812,"total_assistant_turns":6190,"total_tokens_reported":148920400,"estimated_spend_usd":428.6,"politeness_by_quarter":[{"quarter":"Q1","prompts":1040,"polite_rate_pct":74.2,"rage_rate_pct":2.1},{"quarter":"Q2","prompts":1218,"polite_rate_pct":48.6,"rage_rate_pct":9.4},{"quarter":"Q3","prompts":1294,"polite_rate_pct":21.3,"rage_rate_pct":24.8},{"quarter":"Q4","prompts":1260,"polite_rate_pct":11.8,"rage_rate_pct":37.5}],"polite_prompts":1789,"rage_prompts":930,"all_caps_prompts":164,"month_politeness_died":"July 2026","sycophancy_count":1428,"top_apology_phrase":"You're absolutely right!","longest_retry_loop":{"agent":"Claude Code","command_or_tool":"cargo test --workspace","streak":11,"session_label":"payments-migration-2am.jsonl"},"zombie_mcp_servers":[{"server_name":"playwright","config_source":"~/.claude/settings.json","estimated_tokens":6420000,"estimated_usd":19.26},{"server_name":"github","config_source":"~/.claude.json","estimated_tokens":4890000,"estimated_usd":14.67},{"server_name":"sentry","config_source":".mcp.json","estimated_tokens":2940000,"estimated_usd":8.82}],"zombie_mcp_estimated_tokens":14250000,"zombie_mcp_estimated_usd":42.75,"most_fought_over_files":[{"name":"src/auth/session.rs","count":64},{"name":"src/api/billing.ts","count":49},{"name":"Cargo.toml","count":38},{"name":"src/ui/dashboard.tsx","count":33},{"name":"migrations/004_users.sql","count":27}],"human_prompt_chars":1420000,"agent_output_chars":38940000,"top_tools":[{"name":"Read","count":4210},{"name":"Edit","count":3180},{"name":"Bash","count":2640},{"name":"Grep","count":1920},{"name":"Write","count":840}],"roast_line":"Politeness died in July 2026: you watched `cargo test --workspace` fail 11 times in a row while paying $42.75 in context rent for 3 Zombie MCP servers you never called once.","notes":[],"politeness_by_month":[{"month":"Jan","prompts":320,"polite_rate_pct":81.3,"rage_rate_pct":1.2},{"month":"Feb","prompts":340,"polite_rate_pct":74.7,"rage_rate_pct":2.0},{"month":"Mar","prompts":380,"polite_rate_pct":67.9,"rage_rate_pct":3.0},{"month":"Apr","prompts":390,"polite_rate_pct":58.2,"rage_rate_pct":6.4},{"month":"May","prompts":404,"polite_rate_pct":48.8,"rage_rate_pct":9.2},{"month":"Jun","prompts":424,"polite_rate_pct":39.6,"rage_rate_pct":12.3},{"month":"Jul","prompts":418,"polite_rate_pct":24.2,"rage_rate_pct":25.6},{"month":"Aug","prompts":436,"polite_rate_pct":21.1,"rage_rate_pct":24.1},{"month":"Sep","prompts":440,"polite_rate_pct":18.9,"rage_rate_pct":24.8},{"month":"Oct","prompts":446,"polite_rate_pct":14.3,"rage_rate_pct":33.2},{"month":"Nov","prompts":428,"polite_rate_pct":12.1,"rage_rate_pct":37.4},{"month":"Dec","prompts":386,"polite_rate_pct":8.8,"rage_rate_pct":42.5}],"sampled":false},"act3_graveyard":{"available":true,"repos_scanned":43,"total_commits_in_year":1648,"weekend_startups_abandoned":9,"abandoned_repo_names":["ai-calendar-killer","rust-notion-clone","stealth-saas-v2","local-rag-notes","micro-crm-weekend","terminal-spotify-3d"],"total_stashes":37,"oldest_stash":{"repo_name":"billing-core","message":"temp auth refactor","age_days":294,"date_str":"2026-02-19"},"low_effort_commits":418,"swear_commits":63,"late_night_commits":342,"revert_commits":29,"commit_madness_samples":["please work i have a family","wip","fix fix actual fix for real this time","why is CI red it passed on my machine","do not touch this regex or you are fired","asdfasdf"],"dead_artifact_bytes":19542101196,"total_artifact_bytes":27917287424,"heaviest_dead_repos":[{"repo_name":"rust-notion-clone","artifact_kind":"target","bytes":8912057139,"days_untouched":142},{"repo_name":"ai-calendar-killer","artifact_kind":"node_modules","bytes":5261334937,"days_untouched":188},{"repo_name":"local-rag-notes","artifact_kind":".venv","bytes":3543348019,"days_untouched":117},{"repo_name":"stealth-saas-v2","artifact_kind":"node_modules","bytes":1825361101,"days_untouched":96}],"shell_histories_scanned":["~/.zsh_history","ConsoleHost_history.txt"],"total_shell_commands":19480,"top_commands":[{"name":"git","count":4920},{"name":"cargo","count":3410},{"name":"rg","count":1890},{"name":"docker","count":1240},{"name":"pnpm","count":1110},{"name":"ssh","count":740}],"typo_hall_of_fame":[{"name":"gti","count":142},{"name":"sl","count":89},{"name":"dcoker","count":44},{"name":"crago","count":37},{"name":"pytohn","count":29}],"force_push_count":41,"rm_rf_count":186,"kill_9_count":73,"roast_line":"18.2 GB of orphaned `target/` and `node_modules/` across 9 dead weekend startups, plus a 294-day-old stash that legally qualifies for squatter's rights.","notes":[],"agent_authored_commits":517,"agent_commit_signers":[{"name":"Claude","count":342},{"name":"Codex","count":131},{"name":"Copilot","count":44}]},"act4_torture":{"available":true,"current_uptime_hours":164.5,"longest_uptime_streak_days":23.4,"total_sleep_wake_cycles":418,"unexpected_reboots_or_crashes":11,"low_battery_cliffhangers":27,"latest_lid_close_time":"03:47 AM (Oct 14)","cpu_brand":"AMD Ryzen 9 9950X 16-Core Processor","total_ram_gb":64.0,"repeated_search_amnesia":[{"name":"git undo last commit","count":19},{"name":"tar extract gz flags","count":14},{"name":"center a div css","count":11},{"name":"rust borrow checker lifetime elision","count":9},{"name":"regex match multiline","count":8},{"name":"kill process on port 3000","count":7},{"name":"crontab every 15 minutes","count":6},{"name":"convert timestamp to utc python","count":5}],"longest_rabbit_hole":{"domain":"docs.rs","consecutive_pages":47,"date_label":"Oct 14, 2026"},"wikipedia_or_docs_spirals":34,"ics_files_scanned":3,"total_meetings":618,"total_meeting_hours":412.0,"recurring_meetings":441,"friday_after_4pm_ambushes":14,"back_to_back_marathons":39,"busiest_meeting_day":"Wed, Oct 14 (8 meetings)","top_meeting_title":"Quick Sync (Never Quick)","roast_line":"Survived 412.0 hours of meetings (14 Friday 4pm ambushes) and Googled \"git undo last commit\" 19 times while refusing to reboot for 23.4 straight days.","notes":[]},"finale":{"archetype_title":"The Polite-Turned-Ferocious Prompt Commander","archetype_subtitle":"Chief AI Supervisor & Sunk-Cost Negotiator","archetype_tagline":"Started the year saying \"please\". By July 2026, it was ALL CAPS and no punctuation.","chaos_score":100,"caffeine_index":100,"badges":[{"icon":"🤖","title":"AI Couple's Counseling","detail":"Politeness flatlined in July 2026 (930 rage prompts and 1,428 agent apologies)"},{"icon":"🤝","title":"Pair Programming Pro","detail":"517 commits co-signed by coding agents (31% of your year)"},{"icon":"🪦","title":"Graveyard Curator","detail":"9 abandoned weekend projects and 18.2 GB of dormant build fossils"},{"icon":"🔥","title":"Live Dangerously","detail":"41 force-pushes, 186 rm -rf invocations and 73 kill -9 verdicts"},{"icon":"🔋","title":"Silicon Endurance","detail":"23.4-day uptime streak, 418 sleep/wake cycles and 11 crashes survived"},{"icon":"📅","title":"Calendar Gladiator","detail":"412 meeting hours, 39 back-to-back marathons and 14 Friday 4pm ambushes"}],"headline_stats":[{"label":"Screenshots Hoarded","value":"684","act":"Act I"},{"label":"Bookmark Graveyard","value":"219 unread","act":"Act I"},{"label":"Agent Prompts Sent","value":"4,812","act":"Act II"},{"label":"Est. Token Spend","value":"$429","act":"Act II"},{"label":"Dead Artifact Tax","value":"18.2 GB","act":"Act III"},{"label":"Abandoned Startups","value":"9","act":"Act III"},{"label":"Longest Uptime Streak","value":"23.4 days","act":"Act IV"},{"label":"Crashes Survived","value":"11","act":"Act IV"}],"executive_roast":"19% of your 4,812 prompts were pure rage. The model apologized 1,428 times, which somehow made it worse. And you still found time for 412 hours of meetings.","executive_roast_safe":"19% of your 4,812 prompts were pure rage. The model apologized 1,428 times, which somehow made it worse. Also: 18.2 GB of build artifacts are still haunting your disk.","archetype_emoji":"🫡","archetype_mix":[{"title":"The Polite-Turned-Ferocious Prompt Commander","emoji":"🫡","pct":18.7},{"title":"The 2 AM Vibe-Architect","emoji":"🌙","pct":18.4},{"title":"The Meeting Survivor & Tab Hoarder","emoji":"📅","pct":17.0},{"title":"The Silicon Taskmaster","emoji":"🔋","pct":16.3},{"title":"The Serial Weekend Founder","emoji":"🪦","pct":15.4},{"title":"The Corporate Phantom","emoji":"👻","pct":14.2}],"compliment":"1,648 commits this year. Whatever else happened, you shipped. You never stopped pushing the tools until they worked for you. That's not rage, that's standards.","tiers":[{"metric":"Rage","tier":"Feral","emoji":"🐺"},{"metric":"Politeness","tier":"Courteous","emoji":"🎩"},{"metric":"Spend","tier":"Power User","emoji":"⚡"},{"metric":"Night Owl","tier":"Vampire","emoji":"🧛"},{"metric":"Graveyard","tier":"Serial Starter","emoji":"🚀"},{"metric":"Uptime","tier":"Undead","emoji":"🧟"}],"hooks":[{"id":"politeness_decay","act":"act2","setup":"You started the year 81% polite to your agents. You finished at","value":"9%","value_num":8.8,"punchline":"polite. Politeness officially died in July 2026.","comparison":"A 73-point drop in one year.","score":90.0,"sensitive":false},{"id":"prompts","act":"act2","setup":"This year you sent your coding agents","value":"4,812","value_num":4812.0,"punchline":"prompts. 930 of them were angry.","comparison":"≈ 13 a day, weekends included.","score":85.9,"sensitive":false},{"id":"job_hunting","act":"act1","setup":"Job-board visits during work hours:","value":"312","value_num":312.0,"punchline":"visits, Monday to Friday, 9 to 6. Your green Slack dot stayed on.","comparison":"≈ 6 of them a week.","score":84.1,"sensitive":true},{"id":"agent_commits","act":"act3","setup":"Commits co-signed by your coding agents:","value":"517","value_num":517.0,"punchline":"commits. That's 31% of your 1,648 commits.","comparison":"≈ 10 agent-signed commits a week.","score":83.7,"sensitive":false},{"id":"meetings","act":"act4","setup":"Time served in meetings:","value":"412 hrs","value_num":412.0,"punchline":"across 618 meetings.","comparison":"≈ 10.3 full 40-hour work weeks.","score":82.6,"sensitive":true},{"id":"spend","act":"act2","setup":"Your coding agents quietly ran up an estimated","value":"$429","value_num":428.6,"punchline":"in tokens (estimated at API list prices).","comparison":"≈ 21 months of a $20/month AI subscription.","score":79.0,"sensitive":false},{"id":"rage","act":"act2","setup":"Prompts typed in pure, undiluted rage:","value":"930","value_num":930.0,"punchline":"rage prompts. That's 19% of everything you typed at a model.","comparison":"≈ 3 rage prompts a day, every day of the year.","score":77.8,"sensitive":false},{"id":"late_night_commits","act":"act3","setup":"Commits pushed between midnight and 5 AM:","value":"342","value_num":342.0,"punchline":"late-night commits. 21% of your year happened after midnight.","comparison":"≈ 7 after-midnight commits a week.","score":72.4,"sensitive":false},{"id":"abandoned","act":"act3","setup":"Weekend projects started with total conviction and abandoned within 72 hours:","value":"9","value_num":9.0,"punchline":"side projects. Rest in pieces.","comparison":"≈ one every 5.8 weeks.","score":72.2,"sensitive":false},{"id":"uptime","act":"act4","setup":"Your longest stretch without a reboot:","value":"23.4 days","value_num":23.4,"punchline":"of continuous uptime. Your laptop has slept less than you have.","comparison":"562 hours straight ≈ 40.1 nonstop New York→Tokyo flights (~14 h each).","score":71.3,"sensitive":false},{"id":"sycophancy","act":"act2","setup":"Times your agent apologized or told you you were absolutely right:","value":"1,428","value_num":1428.0,"punchline":"apologies and \"You're absolutely right!\"s.","comparison":"≈ 4 of them a day, every day of the year.","score":70.9,"sensitive":false},{"id":"dead_artifacts","act":"act3","setup":"Build artifacts rotting in repos you haven't touched in 45+ days:","value":"18.2 GB","value_num":18.2,"punchline":"of node_modules, target/ and .venv, guarding nothing.","comparison":"≈ 13,253 floppy disks (1.44 MB each).","score":69.7,"sensitive":false},{"id":"shopping","act":"act1","setup":"Shopping and delivery visits during work hours:","value":"429","value_num":429.0,"punchline":"visits. Procurement would like a word.","comparison":"≈ 8 of them a week.","score":67.4,"sensitive":true},{"id":"tokens","act":"act2","setup":"Tokens your agents chewed through:","value":"148.9M","value_num":148920400.0,"punchline":"tokens read, written and re-read on your behalf.","comparison":"≈ 191 copies of War and Peace (~780k tokens each).","score":65.2,"sensitive":false}],"hook_template":"You started {year} {polite_start_pct}% polite to your agents. You ended it at {polite_end_pct}%.","hook_vars":{"abandoned":"9","agent_commit_pct":"31","agent_commits":"517","archetype":"The Polite-Turned-Ferocious Prompt Commander","archetype_emoji":"🫡","caffeine":"100","caps_prompts":"164","chaos":"100","commits":"1,648","crashes":"11","dead_gb":"18.2","force_pushes":"41","graveyard_tier":"Serial Starter","late_night_commits":"342","late_night_pct":"21","meeting_hours":"412","night_tier":"Vampire","polite_end_pct":"9","polite_pct":"37","polite_prompts":"1,789","polite_start_pct":"81","politeness_tier":"Courteous","prompts":"4,812","prompts_per_day":"13","rage_pct":"19","rage_prompts":"930","rage_tier":"Feral","rm_rf":"186","sessions":"386","spend_tier":"Power User","spend_usd":"$429","stashes":"37","sycophancy":"1,428","tokens":"148.9M","uptime_days":"23.4","uptime_hours":"562","uptime_tier":"Undead","war_and_peace":"191","year":"2026","year_suffix":" in 2026"},"hook":"You started 2026 81% polite to your agents. You ended it at 9%.","share_caption":"I'm The Polite-Turned-Ferocious Prompt Commander 🫡 — politeness down from 81% to 9% and 4,812 prompts to my coding agents in 2026. Get your #WorkWrapped: https://github.com/jagritvats/workwrapped"},"quick_mode":false,"partial_acts":[],"share":{"schema":1,"year":2026,"archetype_title":"The Polite-Turned-Ferocious Prompt Commander","archetype_emoji":"🫡","archetype_mix":[{"title":"The Polite-Turned-Ferocious Prompt Commander","emoji":"🫡","pct":18.7},{"title":"The 2 AM Vibe-Architect","emoji":"🌙","pct":18.4},{"title":"The Meeting Survivor & Tab Hoarder","emoji":"📅","pct":17.0},{"title":"The Silicon Taskmaster","emoji":"🔋","pct":16.3},{"title":"The Serial Weekend Founder","emoji":"🪦","pct":15.4},{"title":"The Corporate Phantom","emoji":"👻","pct":14.2}],"chaos_score":100,"caffeine_index":100,"hook":"You started 2026 81% polite to your agents. You ended it at 9%.","metrics":[{"key":"prompts","label":"Prompts sent","value":4812.0,"display":"4,812 prompts"},{"key":"rage_prompts","label":"Rage prompts","value":930.0,"display":"930 prompts"},{"key":"polite_prompts","label":"Polite prompts","value":1789.0,"display":"1,789 prompts"},{"key":"sycophancy","label":"Agent apologies","value":1428.0,"display":"1,428 apologies"},{"key":"spend_usd","label":"Est. token spend","value":428.6,"display":"$429"},{"key":"tokens","label":"Tokens","value":148920400.0,"display":"148.9M tokens"},{"key":"commits","label":"Commits","value":1648.0,"display":"1,648 commits"},{"key":"agent_commit_pct","label":"Agent co-written commits","value":31.4,"display":"31%"},{"key":"late_night_commits","label":"Commits after midnight","value":342.0,"display":"342 commits"},{"key":"abandoned_startups","label":"Abandoned side projects","value":9.0,"display":"9 projects"},{"key":"dead_artifact_gb","label":"Dead build artifacts","value":18.2,"display":"18.2 GB"},{"key":"stashes","label":"Git stashes","value":37.0,"display":"37 stashes"},{"key":"uptime_days","label":"Longest uptime","value":23.4,"display":"23.4 days"},{"key":"crashes","label":"Crashes survived","value":11.0,"display":"11 crashes"},{"key":"late_night_visits","label":"Late-night page loads","value":9842.0,"display":"9,842 visits"}],"tiers":[{"metric":"Rage","tier":"Feral","emoji":"🐺"},{"metric":"Politeness","tier":"Courteous","emoji":"🎩"},{"metric":"Spend","tier":"Power User","emoji":"⚡"},{"metric":"Night Owl","tier":"Vampire","emoji":"🧛"},{"metric":"Graveyard","tier":"Serial Starter","emoji":"🚀"},{"metric":"Uptime","tier":"Undead","emoji":"🧟"}],"badges":["AI Couple's Counseling","Pair Programming Pro","Graveyard Curator","Live Dangerously","Silicon Endurance"],"agents":["Claude Code","Codex","OpenCode"]},"links":{"repo_url":"https://github.com/jagritvats/workwrapped","install_cmd":"npx workwrapped","leaderboard_url":"https://wrapped.crossroom.dev"}}</script>
 
 <main class="app-shell">
   <section id="stage" class="stage-frame anim" data-theme="cover" aria-roledescription="story" aria-live="polite">
@@ -841,7 +867,6 @@
 
 <div id="shareScrim" class="scrim" aria-hidden="true"><div id="shareSheet" class="sheet" role="dialog" aria-modal="true" aria-label="Share"></div></div>
 <div id="hookScrim" class="scrim" aria-hidden="true"><div id="hookSheet" class="sheet" role="dialog" aria-modal="true" aria-label="Edit cover hook"></div></div>
-<div id="postScrim" class="scrim" aria-hidden="true"><div id="postSheet" class="sheet" role="dialog" aria-modal="true" aria-label="Post to leaderboard"></div></div>
 
 <div id="toast" class="toast" role="status"></div>
 
@@ -886,8 +911,11 @@
     const install = String(l.install_cmd || "").trim() || ("cargo install --git " + repo);
     // Demo decks never post to the real leaderboard (only with an explicit ?leaderboard= override).
     let lb = okUrl(l.leaderboard_url) && !DATA.is_demo ? String(l.leaderboard_url).trim() : "";
+    // The ?leaderboard= override is a dev aid: honored only for demo decks or a deck served from
+    // localhost, so a crafted link can't redirect a real report's posts to another host.
     const q = PARAMS.get("leaderboard");
-    if (q && okUrl(q)) lb = q.trim();
+    const devHost = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(String(location.hostname || ""));
+    if (q && okUrl(q) && (DATA.is_demo || devHost)) lb = q.trim();
     return {
       repo: repo,
       install: install,
@@ -1323,8 +1351,8 @@
     return esc(text).replace(/(\$?\d[\d,]*(?:\.\d+)?(?:%|\s?GB|\s?TB|[KMB](?![a-z]))?)/g, '<span class="hl">$1</span>');
   }
 
-  function fallbackTemplate() {
-    const v = hookVars();
+  function fallbackTemplate(vars) {
+    const v = vars || hookVars();
     const cands = [
       ["prompts", "rage_prompts", "I sent my coding agents {prompts} prompts this year. {rage_prompts} of them were pure rage."],
       ["commits", "agent_commit_pct", "{commits} commits this year. {agent_commit_pct} of them co-written with agents."],
@@ -1355,17 +1383,18 @@
     return { text: renderTemplate(tpl, vars), html: renderTemplate(tpl, vars, true), custom: false };
   }
 
-  // Leaderboard only accepts a custom hook whose numbers all come from hook_vars.
-  function isNumberOnlyTemplate(tpl, vars) {
-    let unknown = false;
-    const literal = String(tpl || "")
-      .replace(/\{\{|\}\}/g, "")
-      .replace(/\{([A-Za-z0-9_.-]+)\}/g, (m, n) => { if (!Object.prototype.hasOwnProperty.call(vars, n)) unknown = true; return " "; });
-    if (unknown) return false;
-    if (/[0-9@\\/<>{}]/.test(literal)) return false;
-    if (/https?|www\.|\.com|\.io|\.dev/i.test(literal)) return false;
-    return String(tpl).length <= 200;
+  // The hook that may leave the device: DATA.share.hook (Rust renders it from a built-in template,
+  // never from a custom/CLI hook), else a numbers-only client template. Never the localStorage
+  // custom hook, never fin().hook / fin().hook_template (those can carry user-typed text).
+  function safeHook() {
+    const s = String((DATA.share && DATA.share.hook) || "").trim();
+    if (s && !SENSITIVE_RE.test(s)) return { text: s, html: highlightNumbers(s), custom: false };
+    const vars = clientHookVars();
+    const tpl = fallbackTemplate(vars);
+    return { text: renderTemplate(tpl, vars), html: renderTemplate(tpl, vars, true), custom: false };
   }
+  // Hook for whatever is being rendered right now: share-safe => safe hook; otherwise the user's own.
+  function renderHook() { return state.privacy ? safeHook() : currentHook(); }
 
   function agentCommitPct() {
     const tot = num(a3().total_commits_in_year);
@@ -1531,7 +1560,19 @@
     return items.length ? { type: "stats", items: items } : null;
   }
   function pick(blocks, max) { return blocks.filter(Boolean).slice(0, max || 3); }
-  function roastBlock(text) { const t = String(text || "").trim(); return t ? { type: "roast", text: t } : null; }
+  // Act roast lines quote real commands, repos, sites and queries: never in share-safe renders.
+  function roastBlock(text) { const t = String(text || "").trim(); return t && !state.privacy ? { type: "roast", text: t } : null; }
+
+  // Share-safe allowlists: built-in agent tool names (MCP / custom tool names are user config) and
+  // canonical agent/bot names for commit signers.
+  const BUILTIN_TOOLS = new Set(["bash", "edit", "multiedit", "read", "write", "grep", "glob", "ls", "list", "webfetch", "websearch",
+    "task", "agent", "todowrite", "todoread", "notebookedit", "notebookread", "bashoutput", "killshell", "killbash", "exitplanmode",
+    "skill", "shell", "apply_patch", "patch", "update_plan", "exec_command", "write_stdin", "view_image", "web_search", "read_file",
+    "write_file", "edit_file", "list_dir", "list_directory", "search", "codebase_search", "file_search", "grep_search",
+    "run_terminal_cmd", "run_shell_command", "replace", "read_many_files", "google_web_search", "web_fetch", "save_memory",
+    "str_replace_editor", "str_replace_based_edit_tool", "view", "create", "fetch", "todo_write", "multi_edit"]);
+  function builtinTool(name) { return BUILTIN_TOOLS.has(String(name || "").trim().toLowerCase()); }
+  const KNOWN_SIGNER_RE = /^(claude( code)?|codex( cli)?|opencode|gemini( cli)?|antigravity|aider|cline|roo code|cursor|(github )?copilot|windsurf|amp|goose|continue|kiro|qwen code|crush|zed|devin( ai)?|jules|sweep|dependabot|renovate)$/i;
 
   // ---- ACT I ----
   function specLaptop() {
@@ -1541,7 +1582,7 @@
     const domains = arr(d.top_domains).filter((x) => x && x.name && num(x.count) > 0).slice(0, 4);
     const stats = statsBlock([
       !state.privacy && { n: d.work_hour_job_hunting_visits, l: "job-board visits, 9–5", tone: "accent" },
-      { n: d.work_hour_shopping_visits, l: "work-hour shopping tabs" },
+      !state.privacy && { n: d.work_hour_shopping_visits, l: "work-hour shopping tabs" },
       { n: d.late_night_visits, l: "late-night visits", tone: "danger" },
       state.privacy && { n: d.unique_domains, l: "different sites" }
     ], 3);
@@ -1641,7 +1682,7 @@
     const tokens = num(d.total_tokens_reported);
     if (spend < 1 && tokens <= 0) return null;
     const ratio = charRatio();
-    const tools = arr(d.top_tools).filter((t) => t && t.name && num(t.count) > 0).slice(0, 4);
+    const tools = arr(d.top_tools).filter((t) => t && t.name && num(t.count) > 0 && (!state.privacy || builtinTool(t.name))).slice(0, 4);
     return {
       eyebrow: "ACT II • THE BILL",
       title: "What your agents cost",
@@ -1720,7 +1761,7 @@
     const d = a3();
     const pct = agentCommitPct();
     if (!d.available || pct <= 0) return null;
-    const signers = arr(d.agent_commit_signers).filter((s) => s && s.name && num(s.count) > 0).slice(0, 4);
+    const signers = arr(d.agent_commit_signers).filter((s) => s && s.name && num(s.count) > 0 && (!state.privacy || KNOWN_SIGNER_RE.test(String(s.name).trim()))).slice(0, 4);
     return {
       eyebrow: "ACT III • CO-AUTHORS",
       title: "You and your agents, shipping",
@@ -1740,7 +1781,8 @@
     const d = a3();
     if (!d.available) return null;
     const samples = arr(d.commit_madness_samples).slice(0, 4).map((c, i) => "“" + maskValue(c, "commit", i) + "”");
-    const typos = arr(d.typo_hall_of_fame).filter((t) => t && t.name && num(t.count) > 0);
+    // Typos are commands the user typed: never in share-safe renders.
+    const typos = state.privacy ? [] : arr(d.typo_hall_of_fame).filter((t) => t && t.name && num(t.count) > 0);
     const typoSum = typos.reduce((s, t) => s + num(t.count), 0);
     return {
       eyebrow: "ACT III • COMMITS & SHELL",
@@ -1770,21 +1812,23 @@
     const d = a4();
     if (!d.available) return null;
     const streak = num(d.longest_uptime_streak_days);
-    const lid = String(d.latest_lid_close_time || "").trim();
+    // Share-safe: no exact timestamps, no machine fingerprint (CPU model, live uptime).
+    const lid = state.privacy ? "" : String(d.latest_lid_close_time || "").trim();
     const ram = num(d.total_ram_gb);
+    const cpu = state.privacy ? "" : String(d.cpu_brand || "").trim();
     return {
       eyebrow: "ACT IV • HARDWARE TELEMETRY",
       title: "Hardware torture report",
       sub: "Your laptop's silent cry for a single reboot.",
       blocks: pick([
-        streak >= 0.5 ? { type: "hero", center: true, label: "Longest uptime streak", value: streak.toFixed(1) + "d", caption: "without a reboot" + (num(d.current_uptime_hours) > 0 ? " • up " + num(d.current_uptime_hours).toFixed(0) + " hrs right now" : "") } : null,
+        streak >= 0.5 ? { type: "hero", center: true, label: "Longest uptime streak", value: streak.toFixed(1) + "d", caption: "without a reboot" + (!state.privacy && num(d.current_uptime_hours) > 0 ? " • up " + num(d.current_uptime_hours).toFixed(0) + " hrs right now" : "") } : null,
         statsBlock([
           { n: d.unexpected_reboots_or_crashes, l: "unexpected crashes", tone: "danger" },
           { n: d.low_battery_cliffhangers, l: "low-battery cliffhangers", tone: "accent" },
           { n: d.total_sleep_wake_cycles, l: "sleep / wake cycles" },
           lid && { text: lid, l: "latest lid close" }
         ], 4),
-        d.cpu_brand ? { type: "kv", label: "Surviving silicon", value: d.cpu_brand, mono: true, side: ram > 0 ? ram.toFixed(0) + " GB" : "", sideSub: ram > 0 ? "RAM" : "" } : null
+        cpu ? { type: "kv", label: "Surviving silicon", value: cpu, mono: true, side: ram > 0 ? ram.toFixed(0) + " GB" : "", sideSub: ram > 0 ? "RAM" : "" } : null
       ])
     };
   }
@@ -1794,14 +1838,15 @@
     if (!d.available) return null;
     const am = arr(d.repeated_search_amnesia).filter((q) => q && q.name && num(q.count) > 1).slice(0, 4);
     const hole = d.longest_rabbit_hole;
-    const meetingsOk = num(d.total_meetings) >= 10;
+    // Meetings are calendar data: hidden in share-safe renders (like the meetings beat).
+    const meetingsOk = !state.privacy && num(d.total_meetings) >= 10;
     return {
       eyebrow: "ACT IV • BRAIN & CALENDAR",
       title: meetingsOk ? "Search amnesia & meetings" : "Search amnesia",
       sub: "",
       blocks: pick([
         am.length >= 2 ? { type: "rows", label: "Searched again. And again.", right: "times", items: am.map((q, i) => ({ title: "“" + maskValue(q.name, "query", i) + "”", right: "×" + fmtNum(q.count) })) } : null,
-        hole && num(hole.consecutive_pages) >= 5 ? { type: "kv", label: "Longest rabbit hole", value: maskValue(hole.domain, "domain", 4), sub: hole.date_label || "", side: fmtNum(hole.consecutive_pages), sideSub: "PAGES DEEP", tone: "" } : null,
+        hole && num(hole.consecutive_pages) >= 5 ? { type: "kv", label: "Longest rabbit hole", value: maskValue(hole.domain, "domain", 4), sub: state.privacy ? "" : hole.date_label || "", side: fmtNum(hole.consecutive_pages), sideSub: "PAGES DEEP", tone: "" } : null,
         meetingsOk ? statsBlock([
           { n: d.total_meeting_hours, fmt: (v) => fmtNum(v) + "h", l: "in " + fmtNum(d.total_meetings) + " meetings", tone: "accent" },
           { n: d.back_to_back_marathons, l: "back-to-back marathons" },
@@ -1814,8 +1859,23 @@
 
   // ---- FINALE ----
   const JOBBY_RE = /job|hunt|interview|recruit|resume|shopping/i;
+  // Anything matching this never leaves the device (post payload) or appears in share-safe renders.
+  const SENSITIVE_RE = /job|hunt|shopping|meeting|calendar|interview/i;
+  // Receipt lines that describe sensitive browsing/calendar behaviour.
+  const UNSAFE_LINE_RE = /job|hunt|shopping|meeting|calendar|interview|recruit|resume|stealth|work-hour|work hour/i;
   function verdictBadges() {
-    return arr(fin().badges).filter((b) => b && b.title && !(state.privacy && JOBBY_RE.test(String(b.title) + " " + String(b.detail || "")))).slice(0, 4);
+    const list = arr(fin().badges).filter((b) => b && b.title);
+    if (!state.privacy) return list.slice(0, 4);
+    // Share-safe: drop sensitive badges, and strip quoted text (e.g. a search query) from details.
+    return list
+      .filter((b) => !JOBBY_RE.test(String(b.title) + " " + String(b.detail || "")) && !SENSITIVE_RE.test(String(b.title) + " " + String(b.detail || "")))
+      .map((b) => Object.assign({}, b, { detail: String(b.detail || "").replace(/"[^"]*"|“[^”]*”|`[^`]*`/g, "the same thing") }))
+      .slice(0, 4);
+  }
+  // The executive roast can quote sensitive facts: share-safe renders use the Rust-built safe variant
+  // (or nothing).
+  function verdictRoast() {
+    return String((state.privacy ? fin().executive_roast_safe : fin().executive_roast) || "").trim();
   }
 
   function archetypeEmoji() {
@@ -1831,7 +1891,8 @@
   }
 
   function getReceiptStats() {
-    const list = arr(fin().headline_stats).filter((s) => s && s.label && String(s.value || "").trim() && !/^0(\.0+)?\b/.test(String(s.value).trim()));
+    const list = arr(fin().headline_stats).filter((s) => s && s.label && String(s.value || "").trim() && !/^0(\.0+)?\b/.test(String(s.value).trim()))
+      .filter((s) => !state.privacy || !UNSAFE_LINE_RE.test(String(s.label) + " " + String(s.value)));
     if (list.length) {
       return list.slice(0, 8).map((x) => (normAct(x.act) === "act2" && String(x.value).indexOf("%") < 0 ? Object.assign({}, x, { value: approx(x.value) }) : x));
     }
@@ -1846,6 +1907,88 @@
     add("ACT IV", "Max uptime streak", a4().longest_uptime_streak_days, (v) => num(v).toFixed(1) + "d");
     add("ACT IV", "Crashes survived", a4().unexpected_reboots_or_crashes);
     return out.slice(0, 8);
+  }
+
+  // Short receipt labels for narrow rows (keys: the fixed Rust headline_stats labels in
+  // archetype.rs build_headline_stats, plus the client fallback labels above).
+  const RECEIPT_SHORT = {
+    "screenshots hoarded": "Screenshots",
+    "late-night page loads": "Late-night pages",
+    "bookmark graveyard": "Unread bookmarks",
+    "unread bookmarks": "Unread bookmarks",
+    "bookmarks unread": "Unread bookmarks",
+    "pages visited": "Pages",
+    "browser visits": "Visits",
+    "agent prompts sent": "Prompts",
+    "agent prompts": "Prompts",
+    "est. token spend": "Token spend",
+    "zombie mcp tax": "Zombie MCPs",
+    "dead artifact tax": "Dead artifacts",
+    "dead artifacts": "Dead artifacts",
+    "dead build artifacts": "Dead artifacts",
+    "abandoned startups": "Dead startups",
+    "longest uptime streak": "Max uptime",
+    "max uptime streak": "Max uptime",
+    "crashes survived": "Crashes",
+    "sleep/wake cycles": "Sleep/wake",
+    "tokens burned": "Tokens",
+    "tokens": "Tokens"
+  };
+  function compactNum(n) {
+    if (n >= 1e9) return (n / 1e9).toFixed(1).replace(/\.0$/, "") + "B";
+    if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+    return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
+  }
+  // "36,300,000,000 tokens" -> "36.3B toks", "$123,456.78" -> "$123.5K", "23.4 days" -> "23.4d".
+  function compactValue(v) {
+    const s = String(v == null ? "" : v).trim();
+    const m = s.match(/^([≈~]?\s?)(\$?)(\d[\d,]*(?:\.\d+)?)(.*)$/);
+    if (!m) return s;
+    const n = Number(m[3].replace(/,/g, ""));
+    let body = m[3];
+    if (isFinite(n) && n >= 10000) body = compactNum(n);
+    else if (m[2] && isFinite(n) && n >= 100) body = Math.round(n).toLocaleString("en-US");
+    const rest = m[4].replace(/^\s*tokens?\b/i, " toks").replace(/^\s*days?\b/i, "d").replace(/^\s*hours?\b/i, "h");
+    return m[1] + m[2] + body + rest;
+  }
+  // Every form a receipt line can take, longest first.
+  function receiptForms(st) {
+    const label = String(st.label || "");
+    const value = String(st.value || "");
+    const short = RECEIPT_SHORT[label.trim().toLowerCase()] || label;
+    // "Unread bookmarks · 219" rather than "Unread bookmarks · 219 unread".
+    const shortValue = /^unread\b/i.test(short) ? value.replace(/\s+unread$/i, "") : value;
+    return { label: label, value: value, short: short, shortValue: shortValue, compact: compactValue(shortValue) };
+  }
+  // Picks the longest receipt forms whose rows fit with no truncated label and no clipped value:
+  // full -> short labels -> compact values (per row) -> no act tags -> smaller font.
+  function fitReceipt(root) {
+    const paper = root && root.querySelector(".receipt-paper");
+    if (!paper) return;
+    const lines = Array.from(paper.querySelectorAll(".receipt-line"));
+    const fits = (line) => {
+      const k = line.querySelector(".receipt-line-k");
+      const dots = line.querySelector(".receipt-line-dots");
+      return k.scrollWidth <= k.clientWidth + 1 && line.scrollWidth <= line.clientWidth + 1 && dots.getBoundingClientRect().width >= 7;
+    };
+    // Phones (a slide under ~420px wide) start at the short labels.
+    const start = root.clientWidth < 420 ? 1 : 0;
+    for (let level = start; level <= 4; level++) {
+      paper.classList.toggle("rl-noact", level >= 3);
+      paper.classList.toggle("rl-tight", level >= 4);
+      let all = true;
+      lines.forEach((line) => {
+        const l = line.querySelector(".receipt-line-l");
+        const v = line.querySelector(".receipt-line-v");
+        l.textContent = l.getAttribute(level >= 1 ? "data-l1" : "data-l0");
+        v.textContent = v.getAttribute(level >= 1 ? "data-v1" : "data-v0");
+        // On phones, 7+ digit numbers read better compact ("36.3B toks") even when they fit.
+        if (level >= 1 && /\d{1,3}(,\d{3}){2,}/.test(v.textContent)) v.textContent = v.getAttribute("data-v2");
+        if (!fits(line) && level >= 2) v.textContent = v.getAttribute("data-v2");
+        if (!fits(line)) all = false;
+      });
+      if (all) return;
+    }
   }
 
   // =========================================================================
@@ -1895,7 +2038,7 @@
         slides.push({ id: "drumroll", kind: "drumroll", theme: "finale", act: "finale" });
         slides.push({ id: "archetype", kind: "archetype", theme: "finale", act: "finale" });
       }
-      const hasVerdict = arr(fin().badges).length || String(fin().executive_roast || "").trim() || String(fin().compliment || "").trim();
+      const hasVerdict = verdictBadges().length || verdictRoast() || String(fin().compliment || "").trim();
       if (hasVerdict) slides.push({ id: "verdict", kind: "verdict", theme: "finale", act: "finale" });
       slides.push({ id: "receipt", kind: "receipt", theme: "finale", act: "finale" });
 
@@ -2003,7 +2146,7 @@
   const PENCIL_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>`;
 
   function coverHTML() {
-    const hook = currentHook();
+    const hook = renderHook();
     const soundOff = LS.get(KEY_SOUND) === "off";
     return `
       <div class="cover-top">
@@ -2095,7 +2238,7 @@
       <div class="slide-body">
         ${badges.length ? `<div class="badge-grid">${badges.map((b) => `
           <div class="award-badge"><div class="award-head"><span>${esc(b.icon || "★")}</span><span>${esc(b.title)}</span></div><div class="award-detail">${esc(b.detail || "")}</div></div>`).join("")}</div>` : ""}
-        ${f.executive_roast ? `<div class="card accent-border"><div class="card-label"><span>Executive roast</span><span>confidential</span></div><div style="font-size:12px;line-height:1.45;color:#fef3c7;">“${esc(f.executive_roast)}”</div></div>` : ""}
+        ${verdictRoast() ? `<div class="card accent-border"><div class="card-label"><span>Executive roast</span><span>confidential</span></div><div style="font-size:12px;line-height:1.45;color:#fef3c7;">“${esc(verdictRoast())}”</div></div>` : ""}
         ${f.compliment ? `<div class="compliment"><small>BUT HONESTLY</small>${esc(f.compliment)}</div>` : ""}
       </div>`;
   }
@@ -2114,12 +2257,15 @@
           <div class="receipt-sub">${esc(host)} &bull; 100% LOCAL AUDIT${num(DATA.scan_duration_ms) > 0 ? " &bull; " + esc(fmtSecs(DATA.scan_duration_ms)) : ""}</div>
         </div>
         ${f.archetype_title ? `<div class="receipt-arch"><div class="receipt-arch-lbl">OFFICIAL ${esc(YEAR)} ARCHETYPE</div><div class="receipt-arch-val">${esc(archetypeEmoji())} ${esc(String(f.archetype_title).toUpperCase())}</div></div>` : ""}
-        <div class="receipt-lines">${stats.map((st) => `
-          <div class="receipt-line"><span class="receipt-line-k"><span class="receipt-line-act">${esc(String(st.act || "").toUpperCase())}</span>${esc(st.label)}</span><span class="receipt-line-v">${esc(st.value)}</span></div>`).join("")}</div>
+        <div class="receipt-lines">${stats.map((st) => {
+          const f0 = receiptForms(st);
+          return `
+          <div class="receipt-line"><span class="receipt-line-k"><span class="receipt-line-act">${esc(String(st.act || "").toUpperCase())}</span><span class="receipt-line-l" data-l0="${esc(f0.label)}" data-l1="${esc(f0.short)}">${esc(f0.label)}</span></span><span class="receipt-line-dots" aria-hidden="true"></span><span class="receipt-line-v" data-v0="${esc(f0.value)}" data-v1="${esc(f0.shortValue)}" data-v2="${esc(f0.compact)}">${esc(f0.value)}</span></div>`;
+        }).join("")}</div>
         ${chaos || caff ? `<div class="receipt-totals"><span>CHAOS ${chaos}/100</span><span>CAFFEINE ${caff}/100</span></div>` : ""}
         <div class="receipt-qr">
           ${qr ? `<img src="${qr}" alt="QR code linking to ${esc(LINKS.short)}" />` : ""}
-          <div class="receipt-qr-text"><b>SCAN TO WRAP YOURS</b>${esc(LINKS.short)}<br/>100% local &bull; zero cloud</div>
+          <div class="receipt-qr-text"><b>SCAN TO WRAP YOURS</b>${esc(LINKS.short).replace(/\//g, "/<wbr>")}<br/>100% local &bull; zero cloud</div>
         </div>
         <div class="receipt-foot">THANK YOU FOR SURVIVING ${esc(YEAR)}</div>
       </div>
@@ -2734,7 +2880,7 @@
     ctx.fillStyle = g;
     ctx.fillText(String(YEAR), PAD + bw, y);
     y += 110;
-    const hook = currentHook();
+    const hook = renderHook();
     const endY = cvRichFit(ctx, richSegments(hook.html), PAD, y, INNER, 860, 116, 56, 8, "#ffffff", th.accent, C_DISPLAY, false);
     y = endY + 60;
     const f = fin();
@@ -2904,7 +3050,8 @@
         drawWrapped(c, b.detail || "", bx + 26, by + 84, half - 52, 32, 3);
       });
       if (badges.length) y += Math.ceil(badges.length / 2) * 214 + 16;
-      if (f.executive_roast) y = cvRoast(c, f.executive_roast, PAD, y, INNER, th.accent) + 30;
+      const roast = verdictRoast();
+      if (roast) y = cvRoast(c, roast, PAD, y, INNER, th.accent) + 30;
       if (f.compliment) {
         c.font = "800 36px " + C_SANS;
         const lines = wrapLines(c, f.compliment, INNER - 80, 5);
@@ -2974,17 +3121,46 @@
       y += px(160);
     }
     ctx.textAlign = "left";
-    stats.forEach((st) => {
-      ctx.font = "900 " + px(27) + "px " + C_MONO;
-      const val = truncateText(ctx, st.value, px(260));
-      const vw = ctx.measureText(val).width;
+    // Rows: label · dotted leader · right-aligned value. Same fallbacks as the DOM receipt (short
+    // labels, compact values, no act tag, smaller font), measured, before a label is ever truncated;
+    // the value is never truncated.
+    const left = rx + px(48), right = rx + rw - px(48), avail = right - left, gap = px(12), minDots = px(26);
+    const rowsAt = (level) => {
+      const lf = "700 " + px(level >= 4 ? 22 : 25) + "px " + C_MONO;
+      const vf = "900 " + px(level >= 4 ? 24 : 27) + "px " + C_MONO;
+      let ok = true;
+      const rows = stats.map((st) => {
+        const fm = receiptForms(st);
+        const label = (level >= 3 ? "" : "[" + String(st.act || "").toUpperCase() + "] ") + (level >= 1 ? fm.short : fm.label);
+        let value = level >= 1 ? fm.shortValue : fm.value;
+        ctx.font = lf; const lw = ctx.measureText(label).width;
+        ctx.font = vf; let vw = ctx.measureText(value).width;
+        if (lw + vw + gap * 2 + minDots > avail && level >= 2) { value = fm.compact; vw = ctx.measureText(value).width; }
+        if (lw + vw + gap * 2 + minDots > avail) ok = false;
+        return { label: label, value: value, vw: vw, lf: lf, vf: vf };
+      });
+      return { ok: ok, rows: rows };
+    };
+    let fitRows = null;
+    for (let level = 0; level <= 4 && !(fitRows && fitRows.ok); level++) fitRows = rowsAt(level);
+    fitRows.rows.forEach((r) => {
+      let vf = r.vf, vw = r.vw;
+      ctx.font = vf;
+      for (let s = 23; vw > avail * 0.7 && s >= 14; s -= 3) { vf = "900 " + px(s) + "px " + C_MONO; ctx.font = vf; vw = ctx.measureText(r.value).width; }
       ctx.fillStyle = "#111827";
       ctx.textAlign = "right";
-      ctx.fillText(val, rx + rw - px(48), y);
+      ctx.fillText(r.value, right, y);
       ctx.textAlign = "left";
-      ctx.font = "700 " + px(25) + "px " + C_MONO;
+      ctx.font = r.lf;
       ctx.fillStyle = "#374151";
-      ctx.fillText(truncateText(ctx, "[" + String(st.act || "").toUpperCase() + "] " + st.label, rw - px(96) - vw - px(24)), rx + px(48), y);
+      const lbl = truncateText(ctx, r.label, avail - vw - gap * 2 - minDots);
+      ctx.fillText(lbl, left, y);
+      const x0 = left + ctx.measureText(lbl).width + gap, x1 = right - vw - gap;
+      if (x1 - x0 >= px(8)) {
+        ctx.fillStyle = "#a8a29e";
+        const step = px(9), dy = y + px(19), r0 = Math.max(1, px(2));
+        for (let x = x0 + r0; x <= x1 - r0; x += step) { ctx.beginPath(); ctx.arc(x, dy, r0, 0, Math.PI * 2); ctx.fill(); }
+      }
       y += px(58);
     });
     y += px(8);
@@ -3093,7 +3269,7 @@
     ctx.fillStyle = th.accent;
     ctx.fillText(String(YEAR), PAD + bw, 56);
     const leftW = 720;
-    const hook = currentHook();
+    const hook = renderHook();
     const endY = cvRichFit(ctx, richSegments(hook.html), PAD, 126, leftW, 300, 64, 30, 5, "#ffffff", th.accent, C_DISPLAY, false);
     const f = fin();
     if (f.archetype_title) cvPills(ctx, [archetypeEmoji() + "  " + f.archetype_title], PAD, Math.min(endY + 26, 452), leftW, { fs: 22, color: "#fef3c7", fill: "rgba(251,191,36,0.14)", stroke: "rgba(251,191,36,0.5)", maxLines: 1 });
@@ -3992,6 +4168,7 @@
   let toastTimer = null;
   function showToast(msg, ms) {
     toastEl.textContent = msg;
+    toastEl.classList.remove("act");
     toastEl.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toastEl.classList.remove("show"), ms || 2600);
@@ -4062,6 +4239,7 @@
     fit.style.width = "";
     fit.style.height = "";
     fit.style.flex = "";
+    fitReceipt(slideRootEl);
     const cs = getComputedStyle(viewportEl);
     const avail = viewportEl.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
     const need = fit.scrollHeight;
@@ -4463,7 +4641,7 @@
   // SHEETS: SHARE, HOOK EDITOR, LEADERBOARD POST
   // =========================================================================
 
-  const SCRIMS = ["shareScrim", "hookScrim", "postScrim"].map($);
+  const SCRIMS = ["shareScrim", "hookScrim"].map($);
   function modalOpen() { return SCRIMS.some((s) => s.classList.contains("open")); }
   function openScrim(id) {
     SCRIMS.forEach((s) => { const on = s.id === id; s.classList.toggle("open", on); s.setAttribute("aria-hidden", on ? "false" : "true"); });
@@ -4480,15 +4658,16 @@
     s.addEventListener("pointerdown", (e) => e.stopPropagation());
   });
 
-  function shareCaption(skipCustom) {
-    const hook = currentHook(skipCustom);
-    const orig = String(fin().hook || "").trim();
+  // Every caption that can leave the device (Copy caption, social intents, native share) is the
+  // safe one: Rust's built-in-template caption, else a numbers-only client caption. A custom hook
+  // never goes into a caption.
+  function shareCaption() {
+    const arch = String(fin().archetype_title || "").trim();
     let cap = String(fin().share_caption || "").trim();
-    if (cap) {
-      if (hook.custom) cap = orig && cap.indexOf(orig) >= 0 ? cap.replace(orig, hook.text) : hook.text + "\n\n" + cap;
-    } else {
-      const arch = String(fin().archetype_title || "").trim();
-      cap = hook.text + "\n\n" + (arch ? "My " + YEAR + " dev year, wrapped 100% locally: " + archetypeEmoji() + " " + arch + "." : "My " + YEAR + " dev year, wrapped 100% locally.") + "\nNothing left my laptop.";
+    // Archetype titles are fixed labels (one says "Meeting"): ignore them when checking the rest.
+    const probe = arch ? cap.split(arch).join("") : cap;
+    if (!cap || SENSITIVE_RE.test(probe)) {
+      cap = safeHook().text + "\n\n" + (arch ? "My " + YEAR + " dev year, wrapped 100% locally: " + archetypeEmoji() + " " + arch + "." : "My " + YEAR + " dev year, wrapped 100% locally.") + "\nNothing left my laptop.";
     }
     if (cap.indexOf(LINKS.install) < 0 && cap.indexOf(LINKS.repo) < 0 && cap.indexOf(LINKS.short) < 0) {
       cap += "\n\nWrap yours: " + LINKS.install;
@@ -4547,13 +4726,9 @@
   function isTouch() { return !!(window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches); }
   function canPost() { return !!LINKS.leaderboard; }
 
-  // Caption for social posts: the "Copy caption" text, except that a custom hook only goes out when
-  // every number in it comes from a {chip} (the leaderboard rule) and it isn't sensitive.
+  // Caption for social posts: the safe "Copy caption" text with a single link.
   function socialCaption() {
-    const custom = customTemplate().trim();
-    const vars = hookVars();
-    const okCustom = !!custom && isNumberOnlyTemplate(custom, vars) && !SENSITIVE_RE.test(renderTemplate(custom, vars));
-    return INTENTS.socialText(shareCaption(!okCustom), LINKS.repo, LINKS.install);
+    return INTENTS.socialText(shareCaption(), LINKS.repo, LINKS.install);
   }
 
   // Synchronous copy (keeps the click's user activation for the window.open that follows).
@@ -4598,16 +4773,56 @@
     return true;
   }
 
-  function shareTo(target) {
+  // One tap shares. With no card for this report yet, the share-safe payload is posted silently
+  // (unlisted, numbers only) and the target gets the card URL; the share never waits on the network
+  // for more than SHARE_WAIT_MS, and any failure falls back to the repo link.
+  async function shareTo(target) {
     if (target === "instagram") return shareInstagram();
+    // Synchronous part of the tap: copy the LinkedIn caption, open the desktop popup placeholder.
+    if (target === "linkedin") copyNow(socialCaption(), "Caption copied: paste it into your post");
     const prev = existingPost();
-    const link = prev ? prev.url : LINKS.repo;
-    if (prev || !canPost()) {
-      if (target === "linkedin") copyNow(socialCaption(), "Caption copied: paste it into your post");
-      finishShare(target, link, null, false);
-      return;
+    if (prev || !canPost()) { finishShare(target, prev ? prev.url : LINKS.repo, null, false); return; }
+    const win = target !== "copy" && !isTouch() ? openBlankPopup() : null;
+    setShareBusy(true);
+    let rec = null;
+    try { rec = await raceTimeout(ensurePost(POST_TIMEOUT_MS), SHARE_WAIT_MS); } catch (err) { rec = null; }
+    setShareBusy(false);
+    const link = rec ? rec.url : LINKS.repo;
+    let copied = false;
+    if (target === "copy") copied = await copyQuiet(link);
+    else if (!finishShare(target, link, win, true)) shareUi.cont = { target: target, url: INTENTS.buildIntent(target, socialCaption(), link) };
+    refreshShareSheet();
+    if (rec) {
+      const what = target === "copy" ? (copied ? "Card link copied" : "Card link created: copy it below") : target === "linkedin" ? "Caption copied · card link created" : "Card link created";
+      offerUndo(rec, what);
+    } else if (target === "copy") {
+      showToast(copied ? "Leaderboard unreachable: copied the repo link instead" : "Couldn't copy. Copy the link below.", 4200);
+    } else {
+      showToast("Leaderboard unreachable: shared the " + LINKS.short + " link instead", 4200);
     }
-    openPost({ target: target });
+  }
+
+  // "More…": the OS share sheet with this slide's image and, when there is one, the card link.
+  async function shareNative() {
+    let rec = existingPost();
+    if (!rec && canPost()) {
+      setShareBusy(true);
+      try { rec = await raceTimeout(ensurePost(POST_TIMEOUT_MS), SHARE_WAIT_MS); } catch (_) { rec = null; }
+      setShareBusy(false);
+      refreshShareSheet();
+    }
+    const c = currentSlideCanvas() || withPrivacy(true, renderReceiptSquare);
+    const file = new File([await canvasBlob(c)], fileName("story"), { type: "image/png" });
+    const payload = rec ? { title: "My WorkWrapped " + YEAR, text: socialCaption(), url: rec.url } : { title: "My WorkWrapped " + YEAR, text: shareCaption() };
+    try {
+      if (navigator.canShare && navigator.canShare(Object.assign({ files: [file] }, payload))) await navigator.share(Object.assign({ files: [file] }, payload));
+      else await navigator.share(payload);
+    } catch (err) {
+      // The wait for the post can use up the tap's user activation: the card is ready now, so a
+      // second tap shares it straight away.
+      if (err && err.name === "NotAllowedError" && rec) { showToast("Card link ready: tap More… again to share it", 4200); return; }
+      throw err;
+    }
   }
 
   // Instagram has no web intent: share the 9:16 PNG via the OS sheet on phones; on desktops save it
@@ -4630,10 +4845,15 @@
         return;
       }
     }
+    // Desktop: the QR carries the card link, so make sure there is one (silently, same rules as above).
+    const pending = !existingPost() && canPost() ? raceTimeout(ensurePost(POST_TIMEOUT_MS), SHARE_WAIT_MS).catch(() => null) : Promise.resolve(null);
     await downloadCanvas(c, fileName("story"));
+    const rec = await pending;
     renderIgPanel();
+    if (rec) offerUndo(rec, "Card link created");
   }
   function renderIgPanel() {
+    shareView = "ig";
     const prev = existingPost();
     const link = prev ? prev.url : LINKS.repo;
     const qr = QR.dataUrl(link, 5);
@@ -4647,7 +4867,6 @@
       </div>
       <div class="row-btns"><button type="button" class="btn" data-act="back">&larr; Back</button><button type="button" class="btn" data-act="igsave">Save image again</button></div>`;
   }
-  const SENSITIVE_RE = /job|hunt|shopping|meeting|calendar|interview/i;
   function clientShare() {
     const d2 = a2(), d3 = a3(), d4 = a4(), d1 = a1();
     const metrics = [];
@@ -4675,7 +4894,7 @@
       archetype_mix: mixRows().map((x) => ({ title: String(x.title), emoji: String(x.emoji || ""), pct: num(x.pct) })),
       chaos_score: clamp(Math.round(num(fin().chaos_score)), 0, 100),
       caffeine_index: clamp(Math.round(num(fin().caffeine_index)), 0, 100),
-      hook: withPrivacy(true, () => renderTemplate(fallbackTemplate(), clientHookVars())),
+      hook: safeHook().text,
       metrics: metrics,
       tiers: tierList().map((t) => ({ metric: String(t.metric || ""), tier: String(t.tier), emoji: String(t.emoji || "") })),
       badges: arr(fin().badges).map((b) => String((b && b.title) || "")).filter(Boolean).slice(0, 8),
@@ -4683,20 +4902,16 @@
     };
   }
 
-  // The ONLY payload that ever leaves the machine (and only on explicit Post).
+  // The ONLY payload that ever leaves the machine (and only on explicit Post): exactly DATA.share
+  // (built by Rust from numbers, fixed labels and built-in templates) minus anything sensitive.
+  // No client additions: a custom hook never goes out.
   function sharePayload() {
     const s = DATA.share && num(DATA.share.schema) > 0 ? JSON.parse(JSON.stringify(DATA.share)) : clientShare();
-    s.metrics = arr(s.metrics).filter((m) => m && !SENSITIVE_RE.test(String(m.key || "") + " " + String(m.label || "")));
+    s.metrics = arr(s.metrics).filter((m) => m && !SENSITIVE_RE.test(String(m.key || "") + " " + String(m.label || "") + " " + String(m.display || "")));
     s.tiers = arr(s.tiers).filter((t) => t && !SENSITIVE_RE.test(String(t.metric || "") + " " + String(t.tier || "")));
     const sensitiveTitles = arr(fin().badges).filter((b) => b && SENSITIVE_RE.test(String(b.title || "") + " " + String(b.detail || ""))).map((b) => String(b.title));
     s.badges = arr(s.badges).filter((b) => !SENSITIVE_RE.test(String(b)) && sensitiveTitles.indexOf(String(b)) < 0);
-    const custom = customTemplate().trim();
-    const vars = hookVars();
-    if (custom && isNumberOnlyTemplate(custom, vars)) {
-      const rendered = renderTemplate(custom, vars).trim();
-      if (rendered && !SENSITIVE_RE.test(rendered)) s.hook = rendered.slice(0, 200);
-    }
-    if (SENSITIVE_RE.test(String(s.hook || ""))) s.hook = withPrivacy(true, () => renderTemplate(fallbackTemplate(), clientHookVars()));
+    if (SENSITIVE_RE.test(String(s.hook || ""))) s.hook = "";
     return s;
   }
 
@@ -4746,10 +4961,11 @@
       downloadCanvas(canvas, name);
     }
   }
-  async function copyText(text, okMsg) {
+  // Copies without a toast; resolves to whether it worked.
+  async function copyQuiet(text) {
     try {
       await navigator.clipboard.writeText(text);
-      showToast(okMsg || "Copied");
+      return true;
     } catch (_) {
       const ta = document.createElement("textarea");
       ta.value = text;
@@ -4759,26 +4975,48 @@
       let ok = false;
       try { ok = document.execCommand("copy"); } catch (__) {}
       ta.remove();
-      showToast(ok ? (okMsg || "Copied") : "Couldn't copy. Select the text and copy it manually.");
+      return ok;
     }
+  }
+  async function copyText(text, okMsg) {
+    const ok = await copyQuiet(text);
+    showToast(ok ? (okMsg || "Copied") : "Couldn't copy. Select the text and copy it manually.");
+  }
+
+  // UI state of the Share sheet that survives re-renders.
+  const shareUi = { sentOpen: false, busy: false, postBusy: false, postErr: "", cont: null };
+  let shareView = "main";
+  function setShareBusy(on) {
+    shareUi.busy = on;
+    $("shareSheet").querySelectorAll(".soc").forEach((b) => { b.disabled = on; });
+  }
+  function refreshShareSheet() {
+    if ($("shareScrim").classList.contains("open") && shareView === "main") renderShareSheet();
   }
 
   function renderShareSheet() {
+    shareView = "main";
     const safe = state.exportSafe;
     const n = exportSlides().length;
     const canNative = typeof navigator.share === "function";
+    const cont = shareUi.cont;
     $("shareSheet").innerHTML = `
       <div class="sheet-head"><div class="sheet-title">Share your ${esc(YEAR)}</div><button type="button" class="sheet-close" data-close aria-label="Close">&#10005;</button></div>
       <div class="soc-row" role="group" aria-label="Share to">
-        ${SOCIAL.map((x) => `<button type="button" class="soc" data-act="soc" data-soc="${x.id}" data-label="${esc(x.label)}" aria-label="${esc(x.label)}">${SOC_ICONS[x.id]}</button>`).join("")}
-        ${canNative ? `<button type="button" class="soc" data-act="native" data-soc="more" data-label="More&hellip;" aria-label="More share options">${SOC_ICONS.more}</button>` : ""}
+        ${SOCIAL.map((x) => `<button type="button" class="soc" data-act="soc" data-soc="${x.id}" data-label="${esc(x.label)}" aria-label="${esc(x.label)}"${shareUi.busy ? " disabled" : ""}>${SOC_ICONS[x.id]}</button>`).join("")}
+        ${canNative ? `<button type="button" class="soc" data-act="native" data-soc="more" data-label="More&hellip;" aria-label="More share options"${shareUi.busy ? " disabled" : ""}>${SOC_ICONS.more}</button>` : ""}
       </div>
       <p class="soc-note">${socNote()}</p>
+      ${canPost() ? `<div class="sent-box" id="sentBox"${shareUi.sentOpen ? "" : " hidden"}>
+        <pre class="json-box" aria-label="Exact JSON sent">${esc(JSON.stringify(sharePayload(), null, 2))}</pre>
+        <p>The exact JSON sent to <span style="font-family:var(--font-mono);color:#fff;">${esc(LINKS.leaderboard.replace(/^https?:\/\//, ""))}</span> (plus a share-safe 1200&times;630 preview image), always share-safe whatever the toggle says. Numbers and fixed labels only: no names, paths, repos, sites, queries, meetings or job-hunt data. The card stays unlisted unless you put it on the public board.</p>
+      </div>` : ""}
+      ${cont ? `<div class="share-cont"><a class="btn go" href="${esc(cont.url)}" target="_blank" rel="noopener noreferrer" data-act="cont">Continue to ${esc(SOCIAL_LABEL[cont.target] || "share")} &rarr;</a></div>` : ""}
       <div class="safe-row${safe ? "" : " off"}">
         <div><b>Share-safe ${safe ? "ON" : "OFF"}</b><span>${safe ? "Names, sites, queries, meeting titles & job-hunt beats are hidden in exports." : "Exports will show real names, sites and queries. Double-check before posting."}</span></div>
         <button type="button" class="switch" role="switch" aria-checked="${safe ? "true" : "false"}" aria-label="Share-safe exports" data-act="safe"></button>
       </div>
-      ${LINKS.leaderboard ? `<button type="button" class="primary-action" data-act="post"><span>Post to leaderboard</span><small>unlisted link &middot; numbers only &rarr;</small></button>` : ""}
+      ${postPanel()}
       <div class="action-grid">
         <button type="button" class="action" data-act="slide"><b>This slide</b><span>9:16 &middot; 1080&times;1920</span></button>
         <button type="button" class="action" data-act="receipt"><b>Receipt</b><span>1:1 &middot; 1080&times;1080</span></button>
@@ -4790,13 +5028,35 @@
       <div class="caption-box">${esc(shareCaption())}</div>`;
   }
   function socNote() {
+    const sent = `<button type="button" class="sent-link" data-act="sent" aria-controls="sentBox" aria-expanded="${shareUi.sentOpen ? "true" : "false"}">what's sent?</button>`;
+    if (shareUi.busy) return "Creating your card link&hellip;";
     const prev = existingPost();
-    if (prev) return "Links to your card &middot; " + esc(prev.url.replace(/^https?:\/\//i, ""));
-    if (canPost()) return "Links to an unlisted, numbers-only card (you confirm the first post)";
+    if (prev) return "Links to your unlisted card &middot; " + sent;
+    if (canPost()) return "Shares an unlisted, numbers-only card &middot; " + sent;
     return "Links to " + esc(LINKS.short) + (DATA.is_demo ? " &middot; demo decks don't post" : "");
+  }
+  // Compact "Post to leaderboard" row, or the post outcome: card link, with "Post publicly with
+  // GitHub" as the primary action and "Keep unlisted" to dismiss it.
+  function postPanel() {
+    if (!canPost()) return "";
+    const prev = existingPost();
+    if (!prev) {
+      return `<button type="button" class="post-mini" data-act="post"${shareUi.postBusy ? " disabled" : ""}><b>${shareUi.postBusy ? "Posting&hellip;" : "Post to leaderboard"}</b><span>unlisted card &middot; numbers only</span></button>
+        ${shareUi.postErr ? `<p class="err" style="margin:-4px 0 10px;">${esc(shareUi.postErr)}</p>` : ""}`;
+    }
+    const claim = safeHttpUrl(prev.claim);
+    const fresh = !!claim && !prev.kept;
+    return `<div class="post-card">
+        <div class="post-card-top"><span>${fresh ? "Posted &middot; unlisted card" : "Your unlisted card"}</span><button type="button" class="quiet-link" data-act="unpost">remove card</button></div>
+        <div class="result-link"><input type="text" readonly value="${esc(prev.url)}" aria-label="Card link" /><button type="button" class="btn" data-act="copycard">Copy</button></div>
+        ${fresh ? `<div class="row-btns"><a class="btn go" data-act="claim" href="${esc(claim)}" target="_blank" rel="noopener noreferrer">Post publicly with GitHub &rarr;</a><button type="button" class="btn" data-act="keep">Keep unlisted</button></div>`
+          : claim ? `<a class="quiet-a" data-act="claim" href="${esc(claim)}" target="_blank" rel="noopener noreferrer">Post it publicly with GitHub &rarr;</a>` : ""}
+      </div>`;
   }
   function openShare() {
     if (!state.introDone) finishIntro();
+    shareUi.cont = null;
+    shareUi.postErr = "";
     renderShareSheet();
     openScrim("shareScrim");
   }
@@ -4837,16 +5097,40 @@
       } else if (act === "caption") {
         await copyText(shareCaption(), "Caption copied (with install link)");
       } else if (act === "native") {
-        const c = currentSlideCanvas() || withPrivacy(true, renderReceiptSquare);
-        const blob = await canvasBlob(c);
-        const file = new File([blob], fileName("story"), { type: "image/png" });
-        const payload = { title: "My WorkWrapped " + YEAR, text: shareCaption() };
-        if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share(Object.assign({ files: [file] }, payload));
-        else await navigator.share(payload);
-      } else if (act === "post") {
-        openPost();
+        if (shareUi.busy) return;
+        await shareNative();
       } else if (act === "soc") {
+        if (shareUi.busy) return;
         await shareTo(t.getAttribute("data-soc"));
+      } else if (act === "sent") {
+        shareUi.sentOpen = !shareUi.sentOpen;
+        const box = $("sentBox");
+        if (box) box.hidden = !shareUi.sentOpen;
+        t.setAttribute("aria-expanded", shareUi.sentOpen ? "true" : "false");
+      } else if (act === "post") {
+        if (shareUi.postBusy) return;
+        shareUi.postBusy = true;
+        shareUi.postErr = "";
+        renderShareSheet();
+        try { await ensurePost(POST_TIMEOUT_MS); } catch (err) { shareUi.postErr = postErrMsg(err); }
+        shareUi.postBusy = false;
+        refreshShareSheet();
+      } else if (act === "copycard") {
+        const prev = existingPost();
+        if (prev) await copyText(prev.url, "Card link copied");
+      } else if (act === "keep") {
+        const prev = existingPost();
+        if (prev) { updatePost(prev.id, { kept: true }); renderShareSheet(); showToast("Kept unlisted: only people with the link can see it"); }
+      } else if (act === "claim") {
+        // Let the link open, then fold the prompt away.
+        const prev = existingPost();
+        if (prev) setTimeout(() => { updatePost(prev.id, { kept: true }); refreshShareSheet(); }, 0);
+      } else if (act === "unpost") {
+        const prev = existingPost();
+        if (prev) await removePost(prev);
+      } else if (act === "cont") {
+        shareUi.cont = null;
+        setTimeout(refreshShareSheet, 0);
       } else if (act === "back") {
         renderShareSheet();
       } else if (act === "igsave") {
@@ -4879,9 +5163,7 @@
     const update = () => {
       $("hookPreview").innerHTML = renderTemplate(ta.value, vars, true) || "&nbsp;";
       $("hookLen").textContent = ta.value.length + " / 240";
-      $("hookNote").textContent = LINKS.leaderboard
-        ? (isNumberOnlyTemplate(ta.value, vars) ? "Numbers come only from your chips, so this hook can go on the leaderboard too." : "Leaderboard posts keep the auto hook unless every number comes from a {chip}.")
-        : "This hook goes on your cover, every export and the caption.";
+      $("hookNote").textContent = "Your hook stays on this device: it's on your cover here, but share-safe images, captions and leaderboard posts always use the auto hook. Turn share-safe off to put it on exported images.";
     };
     ta.addEventListener("input", update);
     $("hookSheet").querySelectorAll(".var-chip").forEach((b) => b.addEventListener("click", () => {
@@ -4896,7 +5178,7 @@
       if (!v || v === baseTemplate()) LS.del(KEY_HOOK); else LS.set(KEY_HOOK, v);
       closeSheets();
       if (slides[state.slide].kind === "cover") renderCurrent();
-      showToast("Hook saved. It's on your cover, exports and caption.");
+      showToast("Hook saved on this device. Shared images and captions keep the auto hook while share-safe is on.");
     });
     $("hookSheet").querySelector('[data-hook="reset"]').addEventListener("click", () => {
       LS.del(KEY_HOOK);
@@ -4959,108 +5241,100 @@
     } catch (err) { console.error("link card render failed", err); return null; }
   }
 
-  // opts.target (x | linkedin | whatsapp | copy): after a successful post, continue straight to it.
-  function openPost(opts) {
-    if (!LINKS.leaderboard) return;
-    const cont = opts && opts.target ? opts.target : "";
-    const contLabel = SOCIAL_LABEL[cont] || "";
+  // How long a share tap waits for the card link before sharing the repo link instead, and the
+  // overall cap for a post (an explicit "Post to leaderboard" tap waits for this one).
+  const SHARE_WAIT_MS = 4000;
+  const POST_TIMEOUT_MS = 20000;
+  function raceTimeout(p, ms) {
+    let timer = null;
+    const t = new Promise((_, reject) => { timer = setTimeout(() => reject({ kind: "timeout" }), ms); });
+    return Promise.race([p, t]).finally(() => clearTimeout(timer));
+  }
+  function updatePost(id, patch) {
+    const all = loadPosts().map((r) => (r && r.id === id ? Object.assign({}, r, patch) : r));
+    LS.set(KEY_POSTS, JSON.stringify(all.slice(-20)));
+  }
+
+  // The only network write: POST the share-safe payload (sharePayload(), always share-safe whatever
+  // the toggle) plus the share-safe 1200x630 link card. Resolves to the saved post record.
+  async function postCard(timeoutMs) {
     const card = sharePayload();
     const key = postKey(card);
-    $("postSheet").innerHTML = `
-      <div class="sheet-head"><div class="sheet-title">${cont ? "Post your card, then share" : "Post to leaderboard"}</div><button type="button" class="sheet-close" data-close aria-label="Close">&#10005;</button></div>
-      ${cont ? `<p class="note" style="color:#fff;">Your ${esc(contLabel === "Copy link" ? "link" : contLabel + " post")} will link to an unlisted card with the numbers below. One-time: later shares reuse it.</p>` : ""}
-      <p class="note">This is the <b>exact</b> JSON that will be sent to <span style="font-family:var(--font-mono);color:#fff;">${esc(LINKS.leaderboard.replace(/^https?:\/\//, ""))}</span>. Numbers and fixed labels only: no names, paths, repos, sites, queries, meetings or job-hunt data.</p>
-      <pre class="json-box">${esc(JSON.stringify(card, null, 2))}</pre>
-      <label class="check-row"><input type="checkbox" id="postImg" checked /> attach a 1200&times;630 share-safe preview image</label>
-      <div class="row-btns"><button type="button" class="btn go" id="postSend">${cont ? "Post &amp; open " + esc(contLabel === "Copy link" ? "link" : contLabel) : "Post (unlisted link)"}</button>${cont ? `<button type="button" class="btn" id="postSkip">Share without posting</button>` : ""}<button type="button" class="btn" data-close>Cancel</button></div>
-      <div id="postResult"></div>`;
-    const send = $("postSend");
-    const skip = $("postSkip");
-    // Continue to the chosen target; if a popup can't be opened any more, offer a plain link.
-    const proceed = (link, win, out) => {
-      if (finishShare(cont, link, win, true)) return;
-      const url = INTENTS.buildIntent(cont, socialCaption(), link);
-      out.insertAdjacentHTML("beforeend", `<p class="note" style="margin-top:10px;"><a class="btn go" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Continue to ${esc(contLabel)} &rarr;</a></p>`);
-    };
-    if (skip) skip.addEventListener("click", () => {
-      if (cont === "linkedin") copyNow(socialCaption(), "Caption copied: paste it into your post");
-      closeSheets();
-      finishShare(cont, LINKS.repo, null, false);
+    const body = { card: card };
+    const og = linkCardDataUrl();
+    if (og) body.og_png = og;
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const to = setTimeout(() => ctrl && ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(LINKS.leaderboard + "/api/cards", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+        credentials: "omit",
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      let data = null;
+      try { data = await res.json(); } catch (_) {}
+      if (!res.ok) throw { kind: "http", status: res.status, msg: data && (data.error || data.message) };
+      const url = safeHttpUrl(data && data.url);
+      if (!url) throw { kind: "http", status: res.status, msg: "the server answered without a link" };
+      const rec = { id: String(data.id || ""), delete_token: String(data.delete_token || ""), url: url, claim: safeHttpUrl(data.claim_url), at: Date.now(), hash: key };
+      if (rec.id && rec.delete_token) savePost(rec);
+      return rec;
+    } finally {
+      clearTimeout(to);
+    }
+  }
+  // Reuses this report's card, or an in-flight post, so taps never create duplicates.
+  let postInFlight = null;
+  function ensurePost(timeoutMs) {
+    const prev = existingPost();
+    if (prev) return Promise.resolve(prev);
+    if (!canPost()) return Promise.reject({ kind: "none" });
+    if (!postInFlight) postInFlight = postCard(timeoutMs).finally(() => { postInFlight = null; });
+    return postInFlight;
+  }
+  function postErrMsg(err) {
+    if (err && (err.name === "AbortError" || err.kind === "timeout")) return "The leaderboard took too long to answer. Nothing was posted; try again in a bit.";
+    if (err && err.kind === "http") return "The leaderboard said no (HTTP " + err.status + ")" + (err.msg ? ": " + String(err.msg).slice(0, 160) : "") + ".";
+    return "Couldn't reach the leaderboard. You might be offline or it might be down. Nothing was sent.";
+  }
+
+  async function removePost(rec) {
+    try {
+      const r = await fetch(LINKS.leaderboard + "/api/cards/" + encodeURIComponent(String(rec.id)), {
+        method: "DELETE",
+        headers: { authorization: "Bearer " + String(rec.delete_token) },
+        credentials: "omit"
+      });
+      if (!r.ok && r.status !== 404) throw new Error("HTTP " + r.status);
+      forgetPost(String(rec.id));
+      refreshShareSheet();
+      showToast("Card removed: its link no longer works", 3600);
+      return true;
+    } catch (_) {
+      showToast("Couldn't remove it right now. Try again from the Share sheet.", 4200);
+      return false;
+    }
+  }
+
+  // "Card link created · Undo" for ~8 s after a silent post; Undo deletes the card.
+  function offerUndo(rec, msg) {
+    if (!rec || !rec.id || !rec.delete_token) { showToast(msg, 3600); return; }
+    toastEl.textContent = msg + " · ";
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "toast-undo";
+    b.textContent = "Undo";
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toastEl.classList.remove("show", "act");
+      removePost(rec);
     });
-    send.addEventListener("click", async () => {
-      // Synchronous part of the click: copy the LinkedIn caption, open the popup placeholder.
-      let win = null;
-      if (cont && cont !== "copy") {
-        if (cont === "linkedin") copyNow(socialCaption(), "Caption copied: paste it into your post");
-        if (!isTouch()) win = openBlankPopup();
-      }
-      if (skip) skip.style.display = "none";
-      send.disabled = true;
-      send.textContent = "Posting…";
-      const out = $("postResult");
-      out.innerHTML = "";
-      const body = { card: card };
-      if ($("postImg").checked) { const og = linkCardDataUrl(); if (og) body.og_png = og; }
-      const ctrl = typeof AbortController === "function" ? new AbortController() : null;
-      const to = setTimeout(() => ctrl && ctrl.abort(), 20000);
-      try {
-        const res = await fetch(LINKS.leaderboard + "/api/cards", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
-          credentials: "omit",
-          signal: ctrl ? ctrl.signal : undefined
-        });
-        let data = null;
-        try { data = await res.json(); } catch (_) {}
-        if (!res.ok) throw { kind: "http", status: res.status, msg: data && (data.error || data.message) };
-        const url = safeHttpUrl(data && data.url);
-        if (!url) throw { kind: "http", status: res.status, msg: "the server answered without a link" };
-        const claim = safeHttpUrl(data.claim_url);
-        if (data.id && data.delete_token) savePost({ id: String(data.id), delete_token: String(data.delete_token), url: url, at: Date.now(), hash: key });
-        send.style.display = "none";
-        $("postSheet").querySelectorAll(".row-btns [data-close]").forEach((b) => { b.textContent = "Done"; });
-        out.innerHTML = `
-          <p class="note" style="margin-top:12px;color:#d9f99d;font-weight:700;">Posted. Your unlisted card:</p>
-          <div class="result-link"><input id="postUrl" type="text" readonly value="${esc(url)}" aria-label="Card link" /><button type="button" class="btn go" id="postCopy">Copy</button></div>
-          ${claim ? `<a class="quiet-a" href="${esc(claim)}" target="_blank" rel="noopener noreferrer">Put it on the public board with GitHub &rarr;</a><br/>` : ""}
-          ${data.id && data.delete_token ? `<button type="button" class="quiet-link" id="postDelete" style="margin-top:10px;">remove this card</button>` : ""}`;
-        $("postCopy").addEventListener("click", () => copyText(url, "Link copied"));
-        if (cont) proceed(url, win, out);
-        const del = $("postDelete");
-        if (del) del.addEventListener("click", async () => {
-          del.disabled = true;
-          try {
-            const r = await fetch(LINKS.leaderboard + "/api/cards/" + encodeURIComponent(String(data.id)), {
-              method: "DELETE",
-              headers: { authorization: "Bearer " + String(data.delete_token) },
-              credentials: "omit"
-            });
-            if (!r.ok) throw new Error("HTTP " + r.status);
-            forgetPost(String(data.id));
-            out.innerHTML = `<p class="note" style="margin-top:12px;">Card removed from the leaderboard.</p>`;
-          } catch (err) {
-            del.disabled = false;
-            showToast("Couldn't remove it right now. Try again in a moment.");
-          }
-        });
-      } catch (err) {
-        send.disabled = false;
-        send.textContent = "Try again";
-        let msg;
-        if (err && err.name === "AbortError") msg = "The leaderboard took too long to answer. Nothing was posted; try again in a bit.";
-        else if (err && err.kind === "http") msg = "The leaderboard said no (HTTP " + err.status + ")" + (err.msg ? ": " + String(err.msg).slice(0, 160) : "") + ".";
-        else msg = "Couldn't reach the leaderboard. You might be offline or it might be down. Nothing was sent.";
-        out.innerHTML = `<p class="err">${esc(msg)}</p>`;
-        if (cont) {
-          out.insertAdjacentHTML("beforeend", `<p class="note" style="margin-top:6px;">Shared the ${esc(LINKS.short)} link instead.</p>`);
-          proceed(LINKS.repo, win, out);
-        }
-      } finally {
-        clearTimeout(to);
-      }
-    });
-    openScrim("postScrim");
+    toastEl.appendChild(b);
+    toastEl.classList.add("show", "act");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show", "act"), 8000);
   }
 
   // =========================================================================
@@ -5093,7 +5367,7 @@
   if (PARAMS.get("music") === "on" || PARAMS.get("music") === "open") { setMusic(true, { persist: false }); if (PARAMS.get("music") === "open") setPopover(true); }
   if (PARAMS.get("open") === "share") openShare();
   if (PARAMS.get("open") === "hook") openHookEditor();
-  if (PARAMS.get("open") === "post") openPost();
+  if (PARAMS.get("open") === "post") openShare();
   if (PARAMS.get("debug") === "1") {
     window.__ww = {
       exportSlide: (i, safe) => withPrivacy(safe !== false, () => { const l = buildSlides(safe !== false); return l[i] ? drawSlideCanvas(l[i], i, l.length).toDataURL("image/png") : null; }),
