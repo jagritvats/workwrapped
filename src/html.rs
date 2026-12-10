@@ -243,6 +243,58 @@ mod tests {
     }
 
     #[test]
+    fn post_panel_shows_a_rank_preview_and_failures_render_nothing() {
+        // The panel asks /rank for the card (cached per card) and puts one line above the
+        // choices; the primary button text stays the same.
+        let panel = js_fn_body("postPanel");
+        assert!(panel.contains("ensureRank(prev);"));
+        let line = panel.find("${rankLine(prev.id)}").expect("rank line hook");
+        let choices = panel.find("${choices}").expect("choices");
+        assert!(line < choices, "rank line sits above the choices");
+        assert!(panel.contains("\"btn go\", \"Post publicly with GitHub &rarr;\""));
+
+        // GET only, no credentials, 3 s cap; any failure (network, timeout, non-2xx such as an
+        // older server's 404) resolves to null instead of throwing.
+        assert!(STORY_TEMPLATE.contains("const RANK_TIMEOUT_MS = 3000;"));
+        let get = js_fn_body("getJsonQuiet");
+        assert!(get.contains("credentials: \"omit\""));
+        assert!(get.contains("raceTimeout(go, RANK_TIMEOUT_MS)"));
+        assert!(get.contains("r.ok ? r.json() : null"));
+        assert!(get.contains("} catch (_) {\n      return null;"));
+        for bad in [
+            "method",
+            "body:",
+            "sharePayload",
+            "delete_token",
+            "exportSafe",
+        ] {
+            assert!(!get.contains(bad), "rank fetch must not send {bad}");
+        }
+        let load = js_fn_body("loadRank");
+        assert!(load.contains("\"/rank\""));
+        assert!(load.contains("if (!d) return { state: \"none\""));
+        assert!(js_fn_body("cleanRank").contains("return null;"));
+        // Cached per card: one request until the cache entry goes stale.
+        assert!(js_fn_body("ensureRank").contains("if (c && (c.loading || !c.stale)) return;"));
+
+        // Not loaded / failed / malformed -> no markup at all.
+        let render = js_fn_body("rankLine");
+        assert!(render.contains("if (!c || c.state !== \"ok\" || !c.data) return \"\";"));
+        assert!(render.contains("class=\"post-rank"));
+        for copy in [
+            "&#127942; ",
+            "\" &middot; top \"",
+            "\" for \" + bestLabel",
+            "\"Join <b>\"",
+        ] {
+            assert!(render.contains(copy), "rank copy lost {copy}");
+        }
+        // Server-provided label and year are escaped.
+        assert!(render.contains("esc(best.label"));
+        assert!(render.contains("esc(d.year)"));
+    }
+
+    #[test]
     fn receipt_rows_never_clip_the_value() {
         // label (shrinks, ellipsizes) · leader (flexes) · value (never shrinks).
         assert!(STORY_TEMPLATE.contains(".receipt-line-v { font-weight: 900; color: #111827; flex: none; white-space: nowrap; }"));

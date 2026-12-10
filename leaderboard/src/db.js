@@ -226,6 +226,55 @@ export async function leaderboard(env, year, { verifiedOnly = false } = {}) {
 }
 
 /**
+ * Where a card stands (or would stand) on its year's board, for the deck's "You'd be #3" line.
+ * Two cheap reads: the card's own board columns, then one aggregate over the year's listed
+ * cards (index-only scan of cards_on_board_year, migrations/0003). Per board metric:
+ * rank = 1 + listed cards with a strictly higher value (ties share a rank); of = listed cards
+ * with that metric, plus this card when it isn't listed. `best` = the metric (value > 0) with the
+ * best rank, then best rank/of, then board order. Returns null for an unknown card.
+ * @param {Env} env @param {string} id
+ */
+export async function cardRank(env, id) {
+  const cols = CATEGORIES.map((c) => c.column);
+  const card = /** @type {Record<string, any> | null} */ (
+    await env.DB.prepare(`SELECT year, listed, listed_anon, ${cols.join(", ")} FROM cards WHERE id = ?`).bind(id).first()
+  );
+  if (!card) return null;
+  const sel = cols.map((c, i) => `COUNT(${c}) AS n${i}, COALESCE(SUM(${c} > ?), 0) AS hi${i}`).join(", ");
+  const agg = /** @type {Record<string, any>} */ (
+    (await env.DB.prepare(`SELECT ${sel} FROM cards WHERE (listed = 1 OR listed_anon = 1) AND year = ?`)
+      .bind(...cols.map((c) => (Number.isFinite(card[c]) ? card[c] : null)), card.year)
+      .first()) ?? {}
+  );
+  /** @type {false | "github" | "anonymous"} */
+  const listed = card.listed === 1 ? "github" : card.listed_anon === 1 ? "anonymous" : false;
+  const self = listed ? 0 : 1;
+  const per = CATEGORIES.map((c, i) => {
+    const value = card[c.column];
+    if (!Number.isFinite(value)) return null;
+    const rank = 1 + Math.max(0, Number(agg[`hi${i}`]) || 0);
+    const of = Math.max(rank, (Number(agg[`n${i}`]) || 0) + self);
+    return { metric: c.column, label: c.label, value: /** @type {number} */ (value), rank, of };
+  });
+  let best = null;
+  for (const m of per) {
+    if (!m || !(m.value > 0)) continue;
+    if (!best || m.rank < best.rank || (m.rank === best.rank && m.rank / m.of < best.rank / best.of)) best = m;
+  }
+  const chaos = per[CATEGORIES.findIndex((c) => c.column === "chaos_score")];
+  return {
+    year: Number(card.year),
+    metric: "chaos_score",
+    value: chaos ? chaos.value : null,
+    rank: chaos ? chaos.rank : null,
+    of: chaos ? chaos.of : null,
+    percentile: chaos ? Math.round((chaos.rank / chaos.of) * 10000) / 10000 : null,
+    listed,
+    best: best ? { metric: best.metric, label: best.label, rank: best.rank, of: best.of } : null,
+  };
+}
+
+/**
  * Fixed-window counter. `key` must already be an HMAC (never a raw IP).
  * @param {Env} env @param {string} key @param {number} limit @param {number} windowSec
  * @returns {Promise<boolean>} true when allowed

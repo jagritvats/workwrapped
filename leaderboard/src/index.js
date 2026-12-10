@@ -5,14 +5,14 @@ import { CLAIM_COOKIE, CLAIM_TTL, checkCsrf, createPendingClaim, readPendingClai
 import { CATEGORIES, MAX_BODY_BYTES, MAX_YEAR, MIN_YEAR } from "./config.js";
 import { appSecret, hmacHex, randomId, randomToken, safeEqual, sha256Hex, sign, unsign } from "./crypto.js";
 import {
-  claimCard, deleteCard, getCard, getImage, hitRateLimit, insertCard, leaderboard, listCardAnon, listedCardOf,
+  cardRank, claimCard, deleteCard, getCard, getImage, hitRateLimit, insertCard, leaderboard, listCardAnon, listedCardOf,
   purgeUnclaimed, reserveQuota, stats, unlistCard,
 } from "./db.js";
 import { authorizeUrl, fetchGithubUser, oauthConfigured, parseGithubUser } from "./github.js";
 import { htmlHeaders, newNonce } from "./html.js";
 import {
   DEFAULT_ANON_LISTS_PER_DAY, DEFAULT_CARDS_PER_HOUR, DEFAULT_GLOBAL_CARDS_PER_DAY, DEFAULT_GLOBAL_OG_BYTES_PER_DAY,
-  LIST_WRITES_PER_HOUR, UNCLAIMED_TTL_DAYS, intVar, rateSubject, utcDay,
+  LIST_WRITES_PER_HOUR, RANK_READS_PER_HOUR, UNCLAIMED_TTL_DAYS, intVar, rateSubject, utcDay,
 } from "./limits.js";
 import { cardPage, confirmClaimPage, homePage, messagePage } from "./pages.js";
 import { decodeOgPng } from "./png.js";
@@ -83,6 +83,7 @@ async function route(req, env, ctx) {
   if ((m = path.match(/^\/api\/cards\/([^/]+)\/list$/)) && method === "POST") return listAnon(req, env, m[1]);
   if ((m = path.match(/^\/api\/cards\/([^/]+)\/unlist$/)) && method === "POST") return unlist(req, env, m[1]);
   if ((m = path.match(/^\/api\/cards\/([^/]+)$/)) && method === "DELETE") return remove(req, env, m[1]);
+  if ((m = path.match(/^\/api\/cards\/([^/]+)\/rank$/)) && method === "GET") return apiRank(req, env, m[1]);
   if (path === "/api/leaderboard" && method === "GET") return apiLeaderboard(env, url);
   if (path === "/api/stats" && method === "GET") return apiStats(env, url);
 
@@ -239,6 +240,25 @@ async function authorizeDelete(/** @type {Request} */ req, /** @type {Env} */ en
   if (!row || !TOKEN_RE.test(token) || !safeEqual(await sha256Hex(token), row.delete_hash))
     return json({ error: "not found or bad token" }, 404);
   return row;
+}
+
+/**
+ * GET /api/cards/:id/rank: where this card stands (or would stand) on its year's board. Public:
+ * the id is unguessable and the answer holds only this card's chaos score, rank numbers and
+ * whether it's listed (all visible on its card page / the board anyway). No identity, no other
+ * card's data.
+ * @param {Request} req @param {Env} env @param {string} id
+ */
+async function apiRank(req, env, id) {
+  const noStore = { "cache-control": "no-store" };
+  if (!ID_RE.test(id)) return json({ error: "not found" }, 404, noStore);
+  const subject = rateSubject(req.headers.get("cf-connecting-ip"));
+  const window = Math.floor(Date.now() / 3_600_000);
+  if (!(await hitRateLimit(env, await hmacHex(appSecret(env), `rl|rank|${subject}|${window}`), RANK_READS_PER_HOUR, 3600)))
+    return json({ error: "rate limited: too many rank lookups from this network, try again later" }, 429, { ...noStore, "retry-after": "3600" });
+  const r = await cardRank(env, id);
+  if (!r) return json({ error: "not found" }, 404, noStore);
+  return json(r, 200, noStore);
 }
 
 /** `?verified=1` -> GitHub-verified entries only. @param {URL} url */

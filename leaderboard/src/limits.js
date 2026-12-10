@@ -9,6 +9,8 @@ export const DEFAULT_GLOBAL_OG_BYTES_PER_DAY = 300 * 1024 * 1024;
 export const DEFAULT_ANON_LISTS_PER_DAY = 5;
 /** list / unlist calls per network per hour. */
 export const LIST_WRITES_PER_HOUR = 60;
+/** GET /api/cards/:id/rank calls per network per hour (the deck asks once per card per visit). */
+export const RANK_READS_PER_HOUR = 120;
 /** Unclaimed cards are deleted by the daily cron after this many days (not anonymously listed ones). */
 export const UNCLAIMED_TTL_DAYS = 30;
 

@@ -695,6 +695,10 @@
   .post-attach { display: flex; width: 100%; justify-content: center; margin-top: 10px; text-decoration: none; box-sizing: border-box; }
   .post-anon-on { color: #d9f99d; font-weight: 800; }
   .post-anon .quiet-link { font-size: 12px; }
+  .post-rank { margin: 10px 0 0; padding: 7px 10px; border-radius: 10px; font-size: 12.5px; line-height: 1.4; color: #fde68a; background: rgba(251,191,36,0.09); border: 1px solid rgba(251,191,36,0.3); text-wrap: balance; animation: rankIn 0.35s ease-out both; }
+  .post-rank b { color: #fff; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .post-rank.top { background: rgba(251,191,36,0.14); border-color: rgba(251,191,36,0.5); }
+  @keyframes rankIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
   .post-later { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
   .post-later .quiet-link { font-size: 11.5px; }
   .post-attach + .post-later { justify-content: center; margin-top: 8px; }
@@ -5169,9 +5173,15 @@
     const busy = shareUi.listBusy;
     const fresh = !prev.kept && !prev.anon;
     const ghLink = (cls, label) => claim ? `<a class="${cls}" data-act="claim" href="${esc(claim)}" target="_blank" rel="noopener noreferrer">${label}</a>` : "";
-    const head = prev.anon ? "Posted &middot; anonymous board entry" : fresh ? "Posted &middot; unlisted card" : "Your unlisted card";
+    // Rank preview (GET /rank, cached per card): one highlight line above the choices, or nothing.
+    ensureRank(prev);
+    const rk = rankCache[String(prev.id)];
+    const onGithub = !!(rk && rk.data && rk.data.listed === "github");
+    const head = onGithub ? "Posted &middot; public board entry" : prev.anon ? "Posted &middot; anonymous board entry" : fresh ? "Posted &middot; unlisted card" : "Your unlisted card";
     let choices = "";
-    if (prev.anon) {
+    if (onGithub) {
+      choices = `<div class="post-anon"><span class="post-anon-on">&#10003; On the board with GitHub</span></div>`;
+    } else if (prev.anon) {
       choices = `<div class="post-anon"><span class="post-anon-on">&#10003; On the board anonymously</span> &middot; <button type="button" class="quiet-link" data-act="unlistanon"${busy ? " disabled" : ""}>${busy ? "undoing&hellip;" : "undo"}</button></div>
         ${ghLink("btn go post-attach", "Attach your GitHub account &rarr; &#10003; verified")}`;
     } else if (fresh) {
@@ -5183,6 +5193,7 @@
     return `<div class="post-card">
         <div class="post-card-top"><span>${head}</span><button type="button" class="quiet-link" data-act="unpost">remove card</button></div>
         <div class="result-link"><input type="text" readonly value="${esc(prev.url)}" aria-label="Card link" /><button type="button" class="btn" data-act="copycard">Copy</button></div>
+        ${rankLine(prev.id)}
         ${choices}
       </div>`;
   }
@@ -5190,6 +5201,8 @@
     if (!state.introDone) finishIntro();
     shareUi.cont = null;
     shareUi.postErr = "";
+    const prev = existingPost();
+    if (prev) staleRank(prev.id, 30000);
     renderShareSheet();
     openScrim("shareScrim");
   }
@@ -5263,7 +5276,7 @@
       } else if (act === "claim") {
         // Let the link open, then fold the prompt away.
         const prev = existingPost();
-        if (prev) setTimeout(() => { updatePost(prev.id, { kept: true }); refreshShareSheet(); }, 0);
+        if (prev) setTimeout(() => { updatePost(prev.id, { kept: true }); const c = rankCache[String(prev.id)]; if (c) c.at = 0; refreshShareSheet(); }, 0);
       } else if (act === "unpost") {
         const prev = existingPost();
         if (prev) await removePost(prev);
@@ -5493,8 +5506,104 @@
       return true;
     }
     updatePost(rec.id, on ? { anon: true, kept: false } : { anon: false });
+    staleRank(rec.id);
     showToast(on ? "On the board anonymously" : "Off the board: back to an unlisted card", 3600);
     return true;
+  }
+
+  // Rank preview: GET /api/cards/:id/rank (public, rank numbers for this card only; sends
+  // nothing but the card id, no credentials) and, only for the "Join N devs" line, /api/stats.
+  // Cached per card in memory for this visit (refreshed after a listing change or when the sheet
+  // reopens after 30 s). Any failure (offline, 3 s timeout, 429, an older leaderboard without
+  // the route) renders nothing: rankLine() returns "".
+  const RANK_TIMEOUT_MS = 3000;
+  const rankCache = {};
+  async function getJsonQuiet(url) {
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const to = setTimeout(() => ctrl && ctrl.abort(), RANK_TIMEOUT_MS);
+    try {
+      const go = fetch(url, { credentials: "omit", signal: ctrl ? ctrl.signal : undefined }).then((r) => (r.ok ? r.json() : null));
+      return await raceTimeout(go, RANK_TIMEOUT_MS);
+    } catch (_) {
+      return null;
+    } finally {
+      clearTimeout(to);
+    }
+  }
+  // Server answer -> trusted shape, or null (anything odd renders nothing).
+  function cleanRank(d) {
+    const int = (n) => Number.isInteger(n) && n >= 1 && n <= 1e9;
+    if (!d || typeof d !== "object" || !int(d.rank) || !int(d.of) || d.rank > d.of) return null;
+    if (!Number.isInteger(d.year) || d.year < 2020 || d.year > 2100) return null;
+    if ([false, "github", "anonymous"].indexOf(d.listed) < 0) return null;
+    const b = d.best;
+    const best = b && typeof b === "object" && int(b.rank) && int(b.of) && b.rank <= b.of && typeof b.label === "string" && b.label && typeof b.metric === "string"
+      ? { metric: b.metric, label: b.label.slice(0, 40), rank: b.rank, of: b.of } : null;
+    return { year: d.year, metric: String(d.metric || "chaos_score"), rank: d.rank, of: d.of, pct: d.rank / d.of, listed: d.listed, best: best };
+  }
+  // Which line to show: "top" (#1-3), "pct" (top half), "best" (a strong other metric), else
+  // "join" (not listed yet) or "none" (already on the board, nothing worth bragging about).
+  function rankKind(d) {
+    if (d.rank <= 3) return "top";
+    if (d.pct <= 0.5) return "pct";
+    if (d.best && d.best.metric !== d.metric && d.best.rank / d.best.of <= 0.5) return "best";
+    return d.listed ? "none" : "join";
+  }
+  async function loadRank(id) {
+    const base = LINKS.leaderboard;
+    const d = cleanRank(await getJsonQuiet(base + "/api/cards/" + encodeURIComponent(id) + "/rank"));
+    if (!d) return { state: "none", at: Date.now() };
+    let total = 0;
+    if (rankKind(d) === "join") {
+      const st = await getJsonQuiet(base + "/api/stats?year=" + d.year);
+      total = st && Number.isInteger(st.cards_total) && st.cards_total > 0 ? st.cards_total : 0;
+    }
+    return { state: "ok", data: d, total: total, at: Date.now() };
+  }
+  function ensureRank(rec) {
+    const id = String((rec && rec.id) || "");
+    if (!id || !LINKS.leaderboard) return;
+    const c = rankCache[id];
+    if (c && (c.loading || !c.stale)) return;
+    rankCache[id] = Object.assign({}, c || { state: "loading" }, { loading: true, stale: false });
+    loadRank(id).then((next) => {
+      rankCache[id] = next;
+      refreshShareSheet();
+    });
+  }
+  function staleRank(id, olderThanMs) {
+    const c = rankCache[String(id)];
+    if (c && !c.loading && (!olderThanMs || Date.now() - (c.at || 0) > olderThanMs)) c.stale = true;
+  }
+  // One short highlight line, or "" (loading, failed, old server).
+  function rankLine(id) {
+    const c = rankCache[String(id)];
+    if (!c || c.state !== "ok" || !c.data) return "";
+    const d = c.data;
+    const num = (n) => Number(n).toLocaleString("en-US");
+    const pos = (r, of) => "<b>#" + num(r) + (of ? " of " + num(of) : "") + "</b>";
+    const on = !!d.listed;
+    const you = on ? "You're" : "You'd be";
+    const board = "on the " + esc(d.year) + " board";
+    const best = d.best && d.best.metric !== d.metric ? d.best : null;
+    const bestLabel = best ? esc(best.label.charAt(0).toLowerCase() + best.label.slice(1)) : "";
+    const kind = rankKind(d);
+    if (kind === "none") return "";
+    let text = "";
+    if (kind === "top") {
+      // A #1 elsewhere replaces the board name so the line stays short.
+      if (d.of === 1 && !on) text = "You'd be <b>#1</b>: the first card " + board + ".";
+      else if (best && best.rank === 1 && d.rank > 1) text = you + " " + pos(d.rank, d.of) + " &middot; <b>#1</b> for " + bestLabel + ".";
+      else text = you + " " + pos(d.rank, d.of) + " " + board + ".";
+      text = "&#127942; " + text;
+    } else if (kind === "pct") {
+      text = you + " " + pos(d.rank, d.of) + " &middot; top " + Math.max(1, Math.ceil(d.pct * 100)) + "%.";
+    } else if (kind === "best") {
+      text = you + " " + pos(best.rank) + " for " + bestLabel + ".";
+    } else {
+      text = c.total ? "Join <b>" + num(c.total) + "</b> devs: post it to the board." : "Post it to the " + esc(d.year) + " board.";
+    }
+    return `<p class="post-rank${kind === "top" ? " top" : ""}" data-rank="${kind}">${text}</p>`;
   }
 
   // "Card link created · Undo" for ~8 s after a silent post; Undo deletes the card.
