@@ -970,6 +970,25 @@ fn is_git_available() -> bool {
         .map(|o| o.status.success())
         .unwrap_or(false)
 }
+/// `git` with settings a scanned repo's own `.git/config` could otherwise use to run
+/// programs (signature verification, fsmonitor, hooks, pagers). We only read history.
+fn git_command() -> Command {
+    let null_dev = if cfg!(windows) { "NUL" } else { "/dev/null" };
+    let mut cmd = Command::new("git");
+    cmd.args(["-c", "log.showSignature=false"])
+        .args(["-c", "core.fsmonitor=false"])
+        .args(["-c", "core.untrackedCache=false"])
+        .args(["-c", &format!("core.hooksPath={null_dev}")])
+        .args(["-c", "core.pager=cat"])
+        .args(["-c", "gpg.program=false"])
+        .args(["-c", "gpg.ssh.program=false"])
+        .args(["-c", "gpg.x509.program=false"])
+        .env("GIT_PAGER", "cat")
+        .env_remove("GIT_EXTERNAL_DIFF")
+        .stdin(std::process::Stdio::null());
+    cmd
+}
+
 fn configure_git_env(cmd: &mut Command, config: &ScanConfig) {
     cmd.env("GIT_TERMINAL_PROMPT", "0");
     if let Some(ref home) = config.home_dir {
@@ -980,7 +999,7 @@ fn configure_git_env(cmd: &mut Command, config: &ScanConfig) {
     }
 }
 fn run_git_global_stdout(config: &ScanConfig, args: &[&str]) -> Option<String> {
-    let mut cmd = Command::new("git");
+    let mut cmd = git_command();
     cmd.args(args);
     configure_git_env(&mut cmd, config);
     let output = cmd.output().ok()?;
@@ -1036,7 +1055,7 @@ fn effective_repo_identity(
     identity
 }
 fn run_git_stdout(repo: &Path, config: &ScanConfig, args: &[&str]) -> Option<String> {
-    let mut cmd = Command::new("git");
+    let mut cmd = git_command();
     cmd.arg("-C").arg(repo).args(args);
     configure_git_env(&mut cmd, config);
     let output = cmd.output().ok()?;

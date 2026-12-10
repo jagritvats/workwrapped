@@ -1,6 +1,7 @@
 use clap::Parser;
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
+#[cfg(not(target_os = "windows"))]
 use std::process::Command;
 use std::time::{Duration, Instant};
 use workwrapped::archetype::finalize_report;
@@ -189,7 +190,18 @@ fn write_html(report: &WrappedReport, path: &Path) -> PathBuf {
                 std::fs::create_dir_all(parent)?;
             }
         }
-        std::fs::write(p, &html)
+        // Write a temp file next to the target and rename it into place: a pre-planted
+        // symlink at the target is replaced, never written through.
+        let dir = match p.parent() {
+            Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
+            _ => PathBuf::from("."),
+        };
+        let mut tmp = tempfile::Builder::new()
+            .prefix(".workwrapped-")
+            .suffix(".tmp")
+            .tempfile_in(&dir)?;
+        std::io::Write::write_all(&mut tmp, html.as_bytes())?;
+        tmp.persist(p).map(|_| ()).map_err(|e| e.error)
     };
     match try_write(path) {
         Ok(()) => absolute(path),
@@ -396,9 +408,33 @@ fn open_in_browser(path: &Path) {
     let abs = absolute(path);
     #[cfg(target_os = "windows")]
     {
-        let _ = Command::new("cmd")
-            .args(["/C", "start", "", &abs.to_string_lossy()])
-            .spawn();
+        // ShellExecuteW, not `cmd /C start`: cmd would interpret &, | and %VAR% in the path.
+        use std::os::windows::ffi::OsStrExt;
+        #[link(name = "shell32")]
+        extern "system" {
+            fn ShellExecuteW(
+                hwnd: *mut std::ffi::c_void,
+                op: *const u16,
+                file: *const u16,
+                params: *const u16,
+                dir: *const u16,
+                show: i32,
+            ) -> *mut std::ffi::c_void;
+        }
+        let wide = |s: &std::ffi::OsStr| s.encode_wide().chain(Some(0)).collect::<Vec<u16>>();
+        let op = wide(std::ffi::OsStr::new("open"));
+        let file = wide(abs.as_os_str());
+        const SW_SHOWNORMAL: i32 = 1;
+        unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                op.as_ptr(),
+                file.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                SW_SHOWNORMAL,
+            );
+        }
     }
     #[cfg(target_os = "macos")]
     {

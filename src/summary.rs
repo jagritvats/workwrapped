@@ -176,6 +176,61 @@ fn write_none(out: &mut String, p: &Palette, msg: &str) {
 /// then all 4 Acts (weak/empty stats hidden) and the Finale + share caption.
 /// When `no_color` is true, zero ANSI escape sequences (`\x1b`) are emitted.
 pub fn render_summary(report: &WrappedReport, no_color: bool) -> String {
+    strip_untrusted_controls(&render_summary_raw(report, no_color))
+}
+
+/// Scanned text (stash messages, repo names, titles) can carry terminal escapes such as
+/// OSC 52 (clipboard write) or OSC 8 (hyperlinks). Keep only our own SGR colour codes
+/// (`ESC [ digits/; m`), newlines and tabs; drop every other C0/C1 control character.
+pub fn strip_untrusted_controls(s: &str) -> String {
+    let chars: Vec<char> = s.chars().collect();
+    let mut out = String::with_capacity(s.len());
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '\x1b' {
+            let mut j = i + 1;
+            if chars.get(j) == Some(&'[') {
+                j += 1;
+                while j < chars.len() && (chars[j].is_ascii_digit() || chars[j] == ';') {
+                    j += 1;
+                }
+                if chars.get(j) == Some(&'m') {
+                    out.extend(&chars[i..=j]);
+                    i = j + 1;
+                    continue;
+                }
+            }
+            i += 1; // drop the lone ESC; what follows prints as inert text
+            continue;
+        }
+        let code = c as u32;
+        let control = (code < 0x20 && c != '\n' && c != '\t') || (0x7f..=0x9f).contains(&code);
+        if !control {
+            out.push(c);
+        }
+        i += 1;
+    }
+    out
+}
+
+#[cfg(test)]
+mod control_tests {
+    use super::strip_untrusted_controls;
+
+    #[test]
+    fn keeps_colour_drops_osc_and_c1() {
+        let s =
+            "\x1b[1;32mok\x1b[0m \x1b]52;c;ZXZpbA==\x07x \x1b]8;;https://e.x\x1b\\l\u{9b}2J\r\n";
+        let t = strip_untrusted_controls(s);
+        assert!(t.starts_with("\x1b[1;32mok\x1b[0m "));
+        assert!(!t.contains('\x07') && !t.contains('\u{9b}') && !t.contains('\r'));
+        assert_eq!(t.matches('\x1b').count(), 2);
+        assert!(t.ends_with('\n'));
+    }
+}
+
+fn render_summary_raw(report: &WrappedReport, no_color: bool) -> String {
     // Reports that skipped `finalize_report` still get hooks/tiers/caption.
     let finalized;
     let report = if report.finale.hook.is_empty() && report.finale.hooks.is_empty() {

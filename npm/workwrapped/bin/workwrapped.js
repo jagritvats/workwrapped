@@ -49,7 +49,7 @@ function assetName(key) {
 
 // npm's spam filter rejected the unscoped Windows x64 name, so that one ships scoped.
 function platformPackageNames(key) {
-  return ['workwrapped-' + key, '@jagritvats/workwrapped-' + key];
+  return ['@jagritvats/workwrapped-' + key, 'workwrapped-' + key];
 }
 
 function fromPlatformPackage(key) {

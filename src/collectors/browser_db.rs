@@ -906,7 +906,11 @@ print(json.dumps(rows))
             return Err(format!("SQLite helper timed out after {timeout_ms}ms"));
         }
         let out = output_with_timeout(
+            // -I: isolated mode. Without it, `-c` puts the cwd first on sys.path, so a
+            // json.py / sqlite3.py in the folder the user runs us from would be imported.
             Command::new(bin)
+                .current_dir(std::env::temp_dir())
+                .arg("-I")
                 .arg("-c")
                 .arg(py_script)
                 .arg(db_path)
@@ -939,6 +943,7 @@ print(json.dumps(rows))
     // Fallback to `sqlite3` CLI (`-readonly -json`) if Python isn't installed.
     match output_with_timeout(
         Command::new("sqlite3")
+            .current_dir(std::env::temp_dir())
             .arg("-readonly")
             .arg("-json")
             .arg(db_path)
