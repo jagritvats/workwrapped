@@ -495,7 +495,7 @@ pub fn build_demo_report(year: i32, redact: bool) -> WrappedReport {
         generated_at: Utc::now(),
         is_demo: true,
         redacted: false,
-        host_os: "WorkWrapped Demo OS 2026".to_string(),
+        host_os: format!("WorkWrapped Demo OS {year}"),
         host_name: "founder-laptop-pro".to_string(),
         scan_duration_ms: 412,
         act_timings_ms: ActTimingsMs {

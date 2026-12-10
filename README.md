@@ -40,6 +40,8 @@ workwrapped
 
 The npm package ships prebuilt native binaries for Windows (x64, ARM64), Linux (x64, ARM64; static, any distro) and macOS (Intel, Apple Silicon); npm only downloads the one for your machine.
 
+On WSL, `npx` must come from a Node installed *inside* WSL: if it resolves to Windows' Node, you get the Windows binary scanning your Windows home. Install Node in WSL or use `install.sh`.
+
 Without Node:
 
 ```sh
@@ -52,7 +54,7 @@ curl -fsSL https://raw.githubusercontent.com/jagritvats/workwrapped/main/install
 irm https://raw.githubusercontent.com/jagritvats/workwrapped/main/install.ps1 | iex
 ```
 
-Both scripts install a single binary (`~/.local/bin` or `%LOCALAPPDATA%\Programs\workwrapped`) after checking its SHA-256. Pin a version with `WORKWRAPPED_VERSION=v0.2.1`.
+Both scripts install a single binary (`~/.local/bin` or `%LOCALAPPDATA%\Programs\workwrapped`) after checking its SHA-256. Pin a version with `WORKWRAPPED_VERSION=v0.2.1` (or `0.2.1`). If the checksum can't be downloaded the install aborts; set `WORKWRAPPED_SKIP_CHECKSUM=1` to override.
 
 Or grab a binary straight from [Releases](https://github.com/jagritvats/workwrapped/releases/latest): `workwrapped-<target>` for `x86_64-pc-windows-msvc.exe`, `aarch64-pc-windows-msvc.exe`, `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`, `x86_64-apple-darwin` and `aarch64-apple-darwin`, each with a `.sha256` (plus `SHA256SUMS.txt` for all of them). Rename it to `workwrapped`, `chmod +x` it and put it on your `PATH`.
 
@@ -149,7 +151,7 @@ Options:
       --ics <PATH>        .ics files or folders (repeatable; default: recent exports in Downloads)
       --browser-path <P>  explicit browser History / places.sqlite files or profile folders
       --act <ACT>         only run some acts: laptop, agents, graveyard, torture (repeatable)
-      --year <YEAR>       year to wrap (default 2026)
+      --year <YEAR>       year to wrap (default: the current year)
       --redact            anonymize names in all output
       --json              machine-readable report on stdout (loader goes silent)
       --summary           full terminal recap instead of the short one

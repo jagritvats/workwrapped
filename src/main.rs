@@ -2,7 +2,7 @@ use clap::Parser;
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 #[cfg(not(target_os = "windows"))]
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 use workwrapped::archetype::finalize_report;
 use workwrapped::cli::{ActChoice, Cli, Commands};
@@ -73,10 +73,11 @@ fn main() {
         trace(start, "config + source discovery");
         let report = collect_wrapped_report_with_progress(&config, |e| loader.event(e));
         trace(start, "scan + finalize");
+        // `--json` is for piping: no surprise deck in the cwd unless `-o` asks for one.
         let html_out = cli
             .html_out
             .clone()
-            .or_else(|| quick.then(|| default_output_path(cli.year)));
+            .or_else(|| (quick && !cli.json).then(|| default_output_path(cli.year)));
         (report, html_out, Some(loader))
     };
 
@@ -442,6 +443,86 @@ fn open_in_browser(path: &Path) {
     }
     #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
     {
-        let _ = Command::new("xdg-open").arg(&abs).spawn();
+        let wsl = is_wsl();
+        // On WSL the deck lives on the Linux side; Windows browsers need the
+        // `\\wsl.localhost\...` form of the path.
+        let windows_path = if wsl { wslpath_windows(&abs) } else { None };
+        let opened = if wsl {
+            run_opener("wslview", abs.as_os_str())
+                || windows_path
+                    .as_ref()
+                    .is_some_and(|w| run_opener_ignoring_status("explorer.exe", w.as_ref()))
+                || run_opener("xdg-open", abs.as_os_str())
+        } else {
+            run_opener("xdg-open", abs.as_os_str())
+        };
+        if !opened {
+            eprintln!("couldn't open a browser — open: {}", abs.display());
+            if let Some(w) = &windows_path {
+                eprintln!("  from Windows: {w}");
+            }
+        } else if let Some(w) = &windows_path {
+            eprintln!("Windows path: {w}");
+        }
     }
+}
+
+/// Runs a browser opener with all stdio detached. True if it exited successfully, or
+/// is still running after a few seconds (some `xdg-open` fallbacks run the browser in
+/// the foreground; we leave it be rather than block on it).
+#[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+fn run_opener(program: &str, arg: &std::ffi::OsStr) -> bool {
+    spawn_opener(program, arg).is_some_and(|ok| ok)
+}
+
+/// `explorer.exe` exits 1 even when it opened the file: only "it ran" counts.
+#[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+fn run_opener_ignoring_status(program: &str, arg: &std::ffi::OsStr) -> bool {
+    spawn_opener(program, arg).is_some()
+}
+
+/// None = couldn't start it; Some(success-or-still-running).
+#[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+fn spawn_opener(program: &str, arg: &std::ffi::OsStr) -> Option<bool> {
+    let mut child = Command::new(program)
+        .arg(arg)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let give_up = Instant::now() + Duration::from_secs(4);
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Some(status.success()),
+            Ok(None) if Instant::now() < give_up => {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            Ok(None) => return Some(true),
+            Err(_) => return Some(false),
+        }
+    }
+}
+
+/// Running under Windows Subsystem for Linux.
+#[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+fn is_wsl() -> bool {
+    std::env::var_os("WSL_DISTRO_NAME").is_some_and(|v| !v.is_empty())
+        || Path::new("/proc/sys/fs/binfmt_misc/WSLInterop").exists()
+        || std::fs::read_to_string("/proc/version")
+            .is_ok_and(|v| v.to_ascii_lowercase().contains("microsoft"))
+}
+
+/// `wslpath -w <path>`: the Windows view of a WSL path (`\\wsl.localhost\Distro\...`).
+#[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+fn wslpath_windows(path: &Path) -> Option<String> {
+    let out = Command::new("wslpath")
+        .arg("-w")
+        .arg(path)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    (out.status.success() && !s.is_empty()).then_some(s)
 }

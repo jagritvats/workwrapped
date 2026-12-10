@@ -482,13 +482,63 @@ fn zero_flag_binary_writes_deck_into_cwd_quickly() {
         "zero-flag run took {elapsed:?}"
     );
 
-    let deck = cwd.join("workwrapped-2026.html");
+    // `--year` defaults to the current year.
+    let name = format!("workwrapped-{}.html", workwrapped::model::current_year());
+    let deck = cwd.join(&name);
     assert!(deck.is_file(), "deck not written to cwd");
     let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(stdout.contains("workwrapped-2026.html"));
+    assert!(stdout.contains(&name));
     // Piped stderr = plain loader: no cursor tricks.
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(!stderr.contains("\x1b[?25l"));
+}
+
+#[test]
+fn json_quick_run_writes_no_deck_unless_asked() {
+    let root = tempdir().unwrap();
+    let home = fake_home(root.path());
+    let cwd = root.path().join("cwd");
+    fs::create_dir_all(&cwd).unwrap();
+    let run = |extra: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_workwrapped"))
+            .args([
+                "--json",
+                "--budget",
+                "1",
+                "--act",
+                "graveyard",
+                "--dev-root",
+            ])
+            .arg(home.join("dev"))
+            .args(extra)
+            .current_dir(&cwd)
+            .env("WORKWRAPPED_NO_OPEN", "1")
+            .env("HOME", &home)
+            .env("USERPROFILE", &home)
+            .output()
+            .expect("run workwrapped --json");
+        assert!(
+            out.status.success(),
+            "stderr: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let json: serde_json::Value = serde_json::from_slice(&out.stdout).expect("json stdout");
+        assert!(json["year"].is_number());
+    };
+    let html_files = || {
+        fs::read_dir(&cwd)
+            .unwrap()
+            .flatten()
+            .filter(|e| e.path().extension().is_some_and(|x| x == "html"))
+            .count()
+    };
+
+    run(&[]);
+    assert_eq!(html_files(), 0, "--json must not write a default deck");
+
+    run(&["-o", "explicit.html"]);
+    assert!(cwd.join("explicit.html").is_file(), "-o is still honored");
+    assert_eq!(html_files(), 1);
 }
 
 #[test]

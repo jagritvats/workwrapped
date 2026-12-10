@@ -208,3 +208,12 @@ test('signal exit of the child is propagated', { skip: process.platform === 'win
   assert.ok(r, 'launcher should not exit 0');
   assert.strictEqual(r.signal, 'SIGTERM');
 });
+
+test('detects Windows Node running on a WSL cwd', () => {
+  const f = launcher.isWindowsNodeInWsl;
+  assert.strictEqual(f('win32', '\\\\wsl.localhost\\Ubuntu\\home\\me'), true);
+  assert.strictEqual(f('win32', '\\\\WSL$\\Ubuntu\\home\\me'), true);
+  assert.strictEqual(f('win32', 'C:\\Users\\me'), false);
+  assert.strictEqual(f('win32', '\\\\server\\share'), false);
+  assert.strictEqual(f('linux', '\\\\wsl.localhost\\Ubuntu'), false);
+});

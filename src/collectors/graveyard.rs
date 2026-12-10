@@ -579,6 +579,12 @@ struct ShellForensics {
 
 /// Collect Act III ("Dev Graveyard — Local .git + Shell History").
 pub fn collect_dev_graveyard_act(config: &ScanConfig) -> DevGraveyardAct {
+    collect_dev_graveyard_act_with_status(config).0
+}
+
+/// Like [`collect_dev_graveyard_act`]; the flag is true when the time budget cut any
+/// part of the act short (repo discovery, repo analysis or shell history parsing).
+pub fn collect_dev_graveyard_act_with_status(config: &ScanConfig) -> (DevGraveyardAct, bool) {
     let mut act = DevGraveyardAct::default();
     let now_ts = Utc::now().timestamp();
 
@@ -588,13 +594,29 @@ pub fn collect_dev_graveyard_act(config: &ScanConfig) -> DevGraveyardAct {
         config.max_repo_depth
     };
     let scan_roots = discover_scan_roots(config);
-    let (repos, discovery_cut) = discover_git_repos(&scan_roots, max_depth, config);
     let git_available = is_git_available();
     let global_identity = if git_available {
         detect_global_git_identity(config)
     } else {
         GitUserIdentity::default()
     };
+
+    // Shell history forensics start right away, alongside repo discovery + analysis:
+    // they are cheap, and a huge (or slow, e.g. /mnt/c under WSL) dev root must not
+    // eat the whole time budget before they get a turn.
+    let history_paths = discover_shell_histories(config);
+    let ((repos, discovery_cut, repo_reports), shell): (
+        (Vec<PathBuf>, bool, Vec<RepoReport>),
+        ShellForensics,
+    ) = rayon::join(
+        || {
+            let (repos, cut) = discover_git_repos(&scan_roots, max_depth, config);
+            let reports =
+                analyze_all_repos(&repos, config, now_ts, git_available, &global_identity);
+            (repos, cut, reports)
+        },
+        || analyze_shell_histories_with_budget(&history_paths, config),
+    );
 
     if !scan_roots.is_empty() {
         act.notes.push(format!(
@@ -630,16 +652,11 @@ pub fn collect_dev_graveyard_act(config: &ScanConfig) -> DevGraveyardAct {
         }
     }
 
-    // Shell history forensics run alongside the repo analysis (cheap, and must not starve).
-    let history_paths = discover_shell_histories(config);
-    let (repo_reports, shell): (Vec<RepoReport>, ShellForensics) = rayon::join(
-        || analyze_all_repos(&repos, config, now_ts, git_available, &global_identity),
-        || analyze_shell_histories_with_budget(&history_paths, config),
-    );
-
     let analyzed_count = repo_reports.len();
     let partial_repos = repo_reports.iter().filter(|r| r.partial).count();
-    if analyzed_count < repos.len() || partial_repos > 0 {
+    let analysis_cut = analyzed_count < repos.len() || partial_repos > 0;
+    let cut_short = discovery_cut || analysis_cut || shell.cut_short;
+    if analysis_cut {
         act.notes.push(format!(
             "time budget hit: analyzed {} of {} repos",
             group((analyzed_count - partial_repos) as u64),
@@ -763,9 +780,15 @@ pub fn collect_dev_graveyard_act(config: &ScanConfig) -> DevGraveyardAct {
         apply_redaction(&mut act);
     }
     act.available = act.repos_scanned > 0 || act.total_shell_commands > 0;
-    act.roast_line = scrub_paths(&build_roast_line(&act, config.year));
+    act.roast_line = if !act.available && cut_short {
+        // Nothing found *yet*: don't claim the graveyard is empty.
+        "Ran out of time before the shovels hit anything. Run `workwrapped scan` for the full dig."
+            .to_string()
+    } else {
+        scrub_paths(&build_roast_line(&act, config.year))
+    };
     act.notes = act.notes.iter().map(|n| scrub_paths(n)).collect();
-    act
+    (act, cut_short)
 }
 
 fn discover_scan_roots(config: &ScanConfig) -> Vec<PathBuf> {
@@ -822,7 +845,17 @@ fn analyze_all_repos(
         .collect()
 }
 
+/// Share of the remaining time budget repo discovery may use; the rest is left for
+/// analyzing what it found.
+const DISCOVERY_BUDGET_SHARE: f64 = 0.6;
+
 /// Returns (repos, cut_short_by_deadline).
+///
+/// Roots under the home folder are walked first. With a deadline, discovery gets
+/// [`DISCOVERY_BUDGET_SHARE`] of the remaining time, split evenly across the roots
+/// still to walk (time a root doesn't use rolls over to the next one), so one huge or
+/// slow root (a whole drive, a `/mnt/c` mount under WSL) can't starve the others or
+/// leave nothing for repo analysis.
 fn discover_git_repos(
     roots: &[PathBuf],
     max_depth: usize,
@@ -832,23 +865,51 @@ fn discover_git_repos(
     let mut repos = Vec::new();
     let mut cut = false;
 
-    for root in roots {
+    let roots = home_roots_first(roots, config.resolved_home().as_deref());
+    let discovery_end = config
+        .time_left()
+        .map(|left| std::time::Instant::now() + left.mul_f64(DISCOVERY_BUDGET_SHARE));
+    for (i, root) in roots.iter().enumerate() {
         if near_deadline(config) {
             cut = true;
             break;
         }
-        discover_repos_recursive(root, 0, max_depth, config, &mut seen, &mut repos, &mut cut);
+        let stop = discovery_end.map(|end| {
+            let now = std::time::Instant::now();
+            let roots_left = (roots.len() - i) as u32;
+            now + end.saturating_duration_since(now) / roots_left
+        });
+        discover_repos_recursive(
+            root, 0, max_depth, config, stop, &mut seen, &mut repos, &mut cut,
+        );
     }
 
     repos.sort();
     (repos, cut)
 }
 
+/// Stable reorder: roots inside `home` first, everything else after.
+fn home_roots_first(roots: &[PathBuf], home: Option<&Path>) -> Vec<PathBuf> {
+    let home_key = home.map(normalized_path_key);
+    let (mut inside, outside): (Vec<PathBuf>, Vec<PathBuf>) =
+        roots.iter().cloned().partition(|root| {
+            home_key.as_ref().is_some_and(|h| {
+                let key = normalized_path_key(root);
+                let sep = if cfg!(windows) { '\\' } else { '/' };
+                key == *h || key.starts_with(&format!("{}{sep}", h.trim_end_matches(sep)))
+            })
+        });
+    inside.extend(outside);
+    inside
+}
+
+#[allow(clippy::too_many_arguments)]
 fn discover_repos_recursive(
     dir: &Path,
     depth: usize,
     max_depth: usize,
     config: &ScanConfig,
+    stop: Option<std::time::Instant>,
     seen: &mut HashSet<String>,
     out: &mut Vec<PathBuf>,
     cut: &mut bool,
@@ -866,7 +927,7 @@ fn discover_repos_recursive(
     if depth >= max_depth && (depth >= max_depth + 2 || !is_container_dir(dir)) {
         return;
     }
-    if near_deadline(config) {
+    if near_deadline(config) || stop.is_some_and(|s| std::time::Instant::now() >= s) {
         *cut = true;
         return;
     }
@@ -889,7 +950,16 @@ fn discover_repos_recursive(
         if should_skip_dir(&name_str) {
             continue;
         }
-        discover_repos_recursive(&entry.path(), depth + 1, max_depth, config, seen, out, cut);
+        discover_repos_recursive(
+            &entry.path(),
+            depth + 1,
+            max_depth,
+            config,
+            stop,
+            seen,
+            out,
+            cut,
+        );
     }
 }
 
@@ -3679,9 +3749,51 @@ mod tests {
             deadline: Some(std::time::Instant::now()),
             ..Default::default()
         };
-        let act = collect_dev_graveyard_act(&config);
+        let (act, cut_short) = collect_dev_graveyard_act_with_status(&config);
         assert_eq!(act.repos_scanned, 0);
         assert!(!act.roast_line.contains("(s)"));
+        assert!(cut_short, "a budget-cut act must say so");
+        assert!(!act.available);
+        assert!(
+            act.roast_line.contains("out of time"),
+            "an empty, cut-short act must not claim the graveyard is empty: {}",
+            act.roast_line
+        );
+    }
+
+    #[test]
+    fn unhurried_scan_is_not_cut_short() {
+        let tmp = TempDir::new().expect("tempdir");
+        let hist = tmp.path().join(".bash_history");
+        fs::write(&hist, "git status\nls\n").expect("write hist");
+        let config = ScanConfig {
+            year: 2026,
+            home_dir: Some(tmp.path().to_path_buf()),
+            dev_roots: vec![tmp.path().to_path_buf()],
+            shell_history_paths: vec![hist],
+            ..Default::default()
+        };
+        let (act, cut_short) = collect_dev_graveyard_act_with_status(&config);
+        assert!(!cut_short);
+        assert!(act.available);
+        assert_eq!(act.total_shell_commands, 2);
+    }
+
+    #[test]
+    fn home_roots_are_walked_before_other_roots() {
+        let tmp = TempDir::new().expect("tempdir");
+        let home = tmp.path().join("home");
+        let mnt = tmp.path().join("mnt").join("dev");
+        let home_dev = home.join("dev");
+        fs::create_dir_all(&home_dev).expect("mk");
+        fs::create_dir_all(&mnt).expect("mk");
+        let ordered = home_roots_first(&[mnt.clone(), home_dev.clone(), home.clone()], Some(&home));
+        assert_eq!(ordered, vec![home_dev, home.clone(), mnt.clone()]);
+        // A sibling whose name merely starts with the home path is not inside it.
+        let homey = tmp.path().join("home2");
+        fs::create_dir_all(&homey).expect("mk");
+        let ordered = home_roots_first(&[homey.clone(), mnt.clone()], Some(&home));
+        assert_eq!(ordered, vec![homey, mnt]);
     }
     /// Real-machine timing check: `cargo test --lib quick_mode_real_machine -- --ignored --nocapture`.
     #[test]

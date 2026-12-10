@@ -94,7 +94,8 @@ pub enum ScanEvent {
         ms: u64,
         teaser: String,
     },
-    /// The act missed the deadline (+ grace); the report carries an empty act for it.
+    /// The act missed the deadline (+ grace), or came back empty because the time
+    /// budget cut it short; the report carries an empty act for it.
     ActTimedOut {
         act: ActId,
     },
@@ -121,11 +122,28 @@ impl ActOutput {
             ActOutput::Torture(_) => ActId::Torture,
         }
     }
+
+    fn available(&self) -> bool {
+        match self {
+            ActOutput::Laptop(a) => a.available,
+            ActOutput::Agents(a) => a.available,
+            ActOutput::Graveyard(a) => a.available,
+            ActOutput::Torture(a) => a.available,
+        }
+    }
 }
 
 struct ActDone {
     output: ActOutput,
     act_ms: u64,
+    /// The collector stopped early because of the time budget (it may still have
+    /// returned before the deadline itself: collectors keep a safety margin).
+    cut_short: bool,
+}
+
+/// Collectors without an explicit flag report budget cuts as "time budget hit: ..." notes.
+fn notes_say_cut(notes: &[String]) -> bool {
+    notes.iter().any(|n| n.starts_with("time budget hit"))
 }
 
 /// Runs all enabled acts in parallel and assembles a complete `WrappedReport`.
@@ -160,9 +178,11 @@ where
                 spawn_act("ww-laptop", move || {
                     let t = Instant::now();
                     let act = laptop::collect_laptop_act(&cfg, &dump);
+                    let cut_short = notes_say_cut(&act.notes) || notes_say_cut(&dump.notes);
                     let _ = tx.send(ActDone {
                         output: ActOutput::Laptop(act),
                         act_ms: t.elapsed().as_millis() as u64,
+                        cut_short,
                     });
                 });
             }
@@ -171,9 +191,11 @@ where
                 spawn_act("ww-torture", move || {
                     let t = Instant::now();
                     let act = torture::collect_torture_and_calendar_act(&cfg, &dump);
+                    let cut_short = notes_say_cut(&act.notes);
                     let _ = tx.send(ActDone {
                         output: ActOutput::Torture(act),
                         act_ms: t.elapsed().as_millis() as u64,
+                        cut_short,
                     });
                 });
             }
@@ -187,9 +209,11 @@ where
         spawn_act("ww-agents", move || {
             let t = Instant::now();
             let act = in_own_pool("ww-agents", || agents::collect_agent_therapy_act(&cfg));
+            let cut_short = notes_say_cut(&act.notes);
             let _ = tx.send(ActDone {
                 output: ActOutput::Agents(act),
                 act_ms: t.elapsed().as_millis() as u64,
+                cut_short,
             });
         });
     }
@@ -200,12 +224,13 @@ where
         let tx = tx.clone();
         spawn_act("ww-graveyard", move || {
             let t = Instant::now();
-            let act = in_own_pool("ww-graveyard", || {
-                graveyard::collect_dev_graveyard_act(&cfg)
+            let (act, cut_short) = in_own_pool("ww-graveyard", || {
+                graveyard::collect_dev_graveyard_act_with_status(&cfg)
             });
             let _ = tx.send(ActDone {
                 output: ActOutput::Graveyard(act),
                 act_ms: t.elapsed().as_millis() as u64,
+                cut_short,
             });
         });
     }
@@ -252,8 +277,11 @@ where
 
         let act = received.output.act();
         pending.retain(|a| *a != act);
-        // Finished after the deadline: a deadline-aware collector bailed out early.
-        let late = config.out_of_time();
+        // Finished after the deadline, or the collector itself says the budget cut it
+        // short (deadline-aware collectors bail out with a margin before the deadline).
+        let late = config.out_of_time() || received.cut_short;
+        // Cut short with nothing to show: that's "out of time", not "nothing found".
+        let timed_out_empty = late && !received.output.available();
         let mut teaser = teaser_for(&received.output);
         if late {
             partial_acts.push(act.key().to_string());
@@ -292,11 +320,15 @@ where
                 act4_torture = a;
             }
         }
-        on_event(ScanEvent::ActFinished {
-            act,
-            ms: total_start.elapsed().as_millis() as u64,
-            teaser,
-        });
+        if timed_out_empty {
+            on_event(ScanEvent::ActTimedOut { act });
+        } else {
+            on_event(ScanEvent::ActFinished {
+                act,
+                ms: total_start.elapsed().as_millis() as u64,
+                teaser,
+            });
+        }
     }
 
     // Whatever is still pending either ran out of time or crashed.
@@ -708,5 +740,48 @@ mod tests {
         let found = discover_ics_files(Some(tmp.path()), None);
         assert_eq!(found.len(), 1);
         assert!(found[0].ends_with("work.ics"));
+    }
+
+    #[test]
+    fn act_cut_short_before_deadline_is_reported_out_of_time() {
+        // Quick mode bails out ~900 ms before the deadline, so the graveyard returns
+        // early, empty, and *before* the deadline: that must read "out of time", not
+        // "done, nothing found".
+        let tmp = tempfile::tempdir().unwrap();
+        let dev = tmp.path().join("dev");
+        std::fs::create_dir_all(dev.join("repo")).unwrap();
+        let hist = tmp.path().join(".bash_history");
+        std::fs::write(&hist, "git status\n").unwrap();
+        let config = ScanConfig {
+            year: 2026,
+            home_dir: Some(tmp.path().to_path_buf()),
+            dev_roots: vec![dev],
+            shell_history_paths: vec![hist],
+            enabled_acts: EnabledActs {
+                laptop: false,
+                agents: false,
+                graveyard: true,
+                torture: false,
+            },
+            quick: true,
+            deadline: Some(Instant::now() + Duration::from_millis(600)),
+            ..ScanConfig::default()
+        };
+        let events = std::sync::Mutex::new(Vec::new());
+        let report = collect_wrapped_report_with_progress(&config, |e| {
+            events.lock().unwrap().push(format!("{e:?}"))
+        });
+        let events = events.into_inner().unwrap();
+        assert_eq!(report.partial_acts, vec!["graveyard".to_string()]);
+        assert!(
+            events.iter().any(|e| e.starts_with("ActTimedOut")),
+            "{events:?}"
+        );
+        assert!(!events.iter().any(|e| e.contains("no repos")), "{events:?}");
+        assert!(report
+            .act3_graveyard
+            .notes
+            .iter()
+            .any(|n| n.contains("time budget")));
     }
 }

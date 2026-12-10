@@ -7,7 +7,7 @@ use std::time::Instant;
 /// Scan configuration shared across all 4 parallel collectors.
 #[derive(Debug, Clone)]
 pub struct ScanConfig {
-    /// Target wrapped year (default: 2026).
+    /// Target wrapped year (default: the current local year).
     pub year: i32,
     /// Optional override for user home directory.
     pub home_dir: Option<PathBuf>,
@@ -66,7 +66,7 @@ impl Default for EnabledActs {
 impl Default for ScanConfig {
     fn default() -> Self {
         Self {
-            year: 2026,
+            year: current_year(),
             home_dir: None,
             dev_roots: Vec::new(),
             ics_paths: Vec::new(),
@@ -104,6 +104,12 @@ impl ScanConfig {
     pub fn resolved_home(&self) -> Option<PathBuf> {
         self.home_dir.clone().or_else(default_home_dir)
     }
+}
+
+/// The current calendar year in local time (the default wrapped year).
+pub fn current_year() -> i32 {
+    use chrono::Datelike;
+    chrono::Local::now().year()
 }
 
 pub fn default_home_dir() -> Option<PathBuf> {

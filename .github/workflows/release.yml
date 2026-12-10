@@ -72,10 +72,10 @@ jobs:
             rustflags: -C target-feature=+crt-static
             smoke: true
           - target: aarch64-pc-windows-msvc
-            os: windows-latest
+            os: windows-11-arm
             ext: .exe
             rustflags: -C target-feature=+crt-static
-            smoke: false
+            smoke: true
           - target: x86_64-unknown-linux-musl
             os: ubuntu-24.04
             ext: ""
@@ -90,7 +90,7 @@ jobs:
             os: macos-latest
             ext: ""
             rustflags: ""
-            smoke: false
+            smoke: true # runs under Rosetta on the Apple Silicon runner
           - target: aarch64-apple-darwin
             os: macos-latest
             ext: ""
@@ -114,6 +114,10 @@ jobs:
       - name: Build
         shell: bash
         run: cargo build --release --locked --target "${{ matrix.target }}"
+
+      - name: Install Rosetta (Intel macOS smoke test)
+        if: matrix.target == 'x86_64-apple-darwin'
+        run: sudo softwareupdate --install-rosetta --agree-to-license || true
 
       - name: Smoke test
         if: matrix.smoke
@@ -218,7 +222,7 @@ jobs:
           sha256sum -c SHA256SUMS.txt
 
       - name: Launcher tests
-        run: node --test npm/test/launcher.test.js
+        run: node --test npm/test/launcher.test.js npm/test/publish.test.js
 
       - name: Stage binaries and stamp version
         env:

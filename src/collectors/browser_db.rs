@@ -900,6 +900,32 @@ print(json.dumps(rows))
     };
 
     let mut last_err = String::from("no python or sqlite3 CLI available");
+
+    // macOS ships sqlite3 (with -json) but its /usr/bin/python3 is a stub that pops an
+    // "install Command Line Developer Tools" dialog on machines without them: try sqlite3 first.
+    if cfg!(target_os = "macos") {
+        match output_with_timeout(
+            Command::new("sqlite3")
+                .current_dir(std::env::temp_dir())
+                .arg("-readonly")
+                .arg("-json")
+                .arg(db_path)
+                .arg(sql),
+            remaining(started).max(1),
+        ) {
+            Ok((true, stdout, _)) => {
+                return parse_sqlite_json_rows(&String::from_utf8_lossy(&stdout));
+            }
+            Ok((false, _, stderr)) => {
+                let stderr = String::from_utf8_lossy(&stderr).trim().to_string();
+                if !stderr.is_empty() {
+                    last_err = stderr;
+                }
+            }
+            Err(e) => last_err = e.to_string(),
+        }
+    }
+
     for bin in py_candidates {
         let left = remaining(started);
         if left == 0 {

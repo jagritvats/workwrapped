@@ -14,8 +14,8 @@ pub struct Cli {
     #[command(subcommand)]
     pub command: Option<Commands>,
 
-    /// Target wrapped year (default: 2026)
-    #[arg(long, default_value_t = 2026, global = true)]
+    /// Target wrapped year (default: the current year)
+    #[arg(long, default_value_t = crate::model::current_year(), global = true)]
     pub year: i32,
 
     /// Root folders to scan for local git repositories (can be repeated)

@@ -74,7 +74,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test npm/test/launcher.test.js
+      - run: node --test npm/test/launcher.test.js npm/test/publish.test.js
 
   npm-launcher-node16:
     runs-on: ubuntu-latest

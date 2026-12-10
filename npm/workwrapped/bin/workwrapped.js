@@ -265,9 +265,23 @@ function run(bin, args) {
   });
 }
 
+// Windows Node started from a WSL shell (WSL's PATH resolved `npx` to the Windows one):
+// the cwd is a \\wsl.localhost\ or \\wsl$\ UNC path.
+function isWindowsNodeInWsl(platform, cwd) {
+  if ((platform || process.platform) !== 'win32') return false;
+  const dir = String(cwd === undefined ? process.cwd() : cwd).toLowerCase();
+  return dir.indexOf('\\\\wsl.localhost\\') === 0 || dir.indexOf('\\\\wsl$\\') === 0;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const key = platformKey();
+  if (isWindowsNodeInWsl()) {
+    process.stderr.write(
+      'workwrapped: Running Windows Node inside WSL: this scans your Windows home. ' +
+        'For your Linux home, install Node inside WSL or use install.sh.\n'
+    );
+  }
   let bin = process.env.WORKWRAPPED_BINARY_PATH || fromPlatformPackage(key);
 
   if (!bin) {
@@ -292,6 +306,16 @@ async function main() {
   run(bin, args);
 }
 
-module.exports = { PLATFORMS, platformKey, exeName, assetName, parseSums, cacheDir, downloadBase, ensureDownloaded };
+module.exports = {
+  PLATFORMS,
+  platformKey,
+  exeName,
+  assetName,
+  parseSums,
+  cacheDir,
+  downloadBase,
+  ensureDownloaded,
+  isWindowsNodeInWsl,
+};
 
 if (require.main === module) main();
