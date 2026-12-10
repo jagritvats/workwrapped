@@ -47,14 +47,20 @@ function assetName(key) {
   return 'workwrapped-' + triple + (key.startsWith('win32-') ? '.exe' : '');
 }
 
+// npm's spam filter rejected the unscoped Windows x64 name, so that one ships scoped.
+function platformPackageNames(key) {
+  return ['workwrapped-' + key, '@jagritvats/workwrapped-' + key];
+}
+
 function fromPlatformPackage(key) {
-  const pkg = 'workwrapped-' + key;
-  try {
-    const manifest = require.resolve(pkg + '/package.json');
-    const bin = path.join(path.dirname(manifest), 'bin', exeName());
-    if (fs.existsSync(bin)) return bin;
-  } catch (_) {
-    // not installed
+  for (const pkg of platformPackageNames(key)) {
+    try {
+      const manifest = require.resolve(pkg + '/package.json');
+      const bin = path.join(path.dirname(manifest), 'bin', exeName());
+      if (fs.existsSync(bin)) return bin;
+    } catch (_) {
+      // not installed
+    }
   }
   return null;
 }

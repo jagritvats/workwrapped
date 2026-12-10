@@ -34,7 +34,7 @@
     "node": ">=16"
   },
   "optionalDependencies": {
-    "workwrapped-win32-x64": "0.1.0",
+    "@jagritvats/workwrapped-win32-x64": "0.1.0",
     "workwrapped-win32-arm64": "0.1.0",
     "workwrapped-linux-x64": "0.1.0",
     "workwrapped-linux-arm64": "0.1.0",

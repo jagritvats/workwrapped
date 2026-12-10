@@ -116,6 +116,46 @@ mod tests {
         );
     }
 
+    /// Body of `function <name>(` in the template, up to the next top-level `\n  }\n`.
+    fn js_fn_body(name: &str) -> &'static str {
+        let start = STORY_TEMPLATE
+            .find(&format!("function {name}("))
+            .unwrap_or_else(|| panic!("template lost function {name}"));
+        let end = STORY_TEMPLATE[start..]
+            .find("\n  }\n")
+            .map(|e| start + e)
+            .expect("function end");
+        &STORY_TEMPLATE[start..end]
+    }
+
+    #[test]
+    fn shared_text_never_uses_the_custom_or_cli_hook() {
+        // Posts, captions and share-safe canvases must only carry the safe (built-in template)
+        // hook: never the localStorage custom hook or finale.hook / hook_template.
+        for f in ["sharePayload", "shareCaption", "socialCaption", "safeHook"] {
+            let body = js_fn_body(f);
+            for bad in [
+                "customTemplate",
+                "currentHook",
+                "fin().hook",
+                "hook_template",
+                "hookVars()",
+            ] {
+                assert!(!body.contains(bad), "{f} must not use {bad}");
+            }
+        }
+        assert!(js_fn_body("renderHook").contains("state.privacy ? safeHook()"));
+        for f in ["cvCover", "renderLinkCard", "coverHTML"] {
+            let body = js_fn_body(f);
+            assert!(
+                !body.contains("currentHook"),
+                "{f} must go through renderHook"
+            );
+        }
+        // ?leaderboard= is only honored for demo decks or a localhost-served deck.
+        assert!(STORY_TEMPLATE.contains("(DATA.is_demo || devHost)) lb = q.trim();"));
+    }
+
     #[test]
     fn escapes_closing_script_tags_and_line_separators() {
         let report = sample_report_with_hazards();

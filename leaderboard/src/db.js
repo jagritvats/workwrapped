@@ -1,7 +1,7 @@
 // @ts-check
 // D1 access. All SQL lives here.
 
-import { BOARD_LIMIT, CATEGORIES } from "./config.js";
+import { ARCHETYPE_BY_TITLE, BOARD_LIMIT, CATEGORIES } from "./config.js";
 import { boardColumns } from "./validate.js";
 
 /**
@@ -79,8 +79,7 @@ export async function deleteCard(env, id) {
 }
 
 /**
- * @typedef {{ id: string, gh_login: string, gh_avatar: string, archetype_title: string,
- *   archetype_emoji: string | null, v: number }} BoardRow
+ * @typedef {{ id: string, gh_login: string, gh_avatar: string, archetype_title: string, v: number }} BoardRow
  */
 
 /**
@@ -90,8 +89,7 @@ export async function deleteCard(env, id) {
 export async function leaderboard(env, year) {
   const stmts = CATEGORIES.map((c) =>
     env.DB.prepare(
-      `SELECT id, gh_login, gh_avatar, archetype_title, json_extract(payload, '$.archetype_emoji') AS archetype_emoji,
-              ${c.column} AS v
+      `SELECT id, gh_login, gh_avatar, archetype_title, ${c.column} AS v
          FROM cards
         WHERE listed = 1 AND year = ? AND ${c.column} IS NOT NULL
         ORDER BY ${c.column} DESC, claimed_at ASC
@@ -108,8 +106,16 @@ export async function leaderboard(env, year) {
   const res = await env.DB.batch(stmts);
   /** @type {Record<string, BoardRow[]>} */
   const boards = {};
-  CATEGORIES.forEach((c, i) => (boards[c.id] = /** @type {BoardRow[]} */ (res[i].results)));
-  const dist = /** @type {{ title: string, n: number }[]} */ (res[CATEGORIES.length].results);
+  // Backstop: only whitelisted archetypes and finite values ever leave this function.
+  CATEGORIES.forEach(
+    (c, i) =>
+      (boards[c.id] = /** @type {BoardRow[]} */ (res[i].results).filter(
+        (r) => ARCHETYPE_BY_TITLE.has(r.archetype_title) && Number.isFinite(r.v)
+      ))
+  );
+  const dist = /** @type {{ title: string, n: number }[]} */ (res[CATEGORIES.length].results).filter((d) =>
+    ARCHETYPE_BY_TITLE.has(d.title)
+  );
   const years = /** @type {{ year: number }[]} */ (res[CATEGORIES.length + 1].results).map((r) => r.year);
   return { boards, dist, years };
 }

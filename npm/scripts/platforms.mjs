@@ -20,7 +20,8 @@ export const PLATFORMS = [
   const ext = p.os === 'win32' ? '.exe' : '';
   return {
     ...p,
-    name: `workwrapped-${p.key}`,
+    // npm's spam filter rejected the unscoped Windows x64 name, so that one ships scoped.
+    name: p.key === 'win32-x64' ? `@jagritvats/workwrapped-${p.key}` : `workwrapped-${p.key}`,
     dir: path.join(NPM_DIR, `workwrapped-${p.key}`),
     exe: `workwrapped${ext}`,
     asset: `workwrapped-${p.target}${ext}`,

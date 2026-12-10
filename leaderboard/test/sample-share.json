@@ -2,16 +2,16 @@
   "schema": 1,
   "year": 2026,
   "archetype_title": "The Serial Weekend Founder",
-  "archetype_emoji": "🚀",
+  "archetype_emoji": "🪦",
   "archetype_mix": [
     {
       "title": "The Serial Weekend Founder",
-      "emoji": "🚀",
+      "emoji": "🪦",
       "pct": 31.4
     },
     {
       "title": "The Polite-Turned-Ferocious Prompt Commander",
-      "emoji": "🤬",
+      "emoji": "🫡",
       "pct": 24.1
     },
     {
@@ -37,31 +37,31 @@
   ],
   "chaos_score": 87,
   "caffeine_index": 72,
-  "hook": "You sent 7,676 prompts to your coding agents. 2,188 of them were angry, and 14 side projects died so you could ship.",
+  "hook": "7,676 prompts to my coding agents. 2,188 of them were angry, and 14 side projects died so you could ship.",
   "metrics": [
     {
       "key": "prompts",
       "label": "Prompts sent",
       "value": 7676,
-      "display": "7,676"
+      "display": "7,676 prompts"
     },
     {
       "key": "rage_prompts",
       "label": "Rage prompts",
       "value": 2188,
-      "display": "2,188"
+      "display": "2,188 prompts"
     },
     {
       "key": "polite_prompts",
       "label": "Polite prompts",
       "value": 412,
-      "display": "412"
+      "display": "412 prompts"
     },
     {
       "key": "sycophancy",
-      "label": "\"You're absolutely right\"",
+      "label": "Agent apologies",
       "value": 311,
-      "display": "311"
+      "display": "311 apologies"
     },
     {
       "key": "spend_usd",
@@ -71,33 +71,33 @@
     },
     {
       "key": "tokens",
-      "label": "Tokens burned",
+      "label": "Tokens",
       "value": 1840000000,
-      "display": "1.8B"
+      "display": "1.8B tokens"
     },
     {
       "key": "commits",
       "label": "Commits",
       "value": 3104,
-      "display": "3,104"
+      "display": "3,104 commits"
     },
     {
       "key": "agent_commit_pct",
-      "label": "Agent-written commits",
+      "label": "Agent co-written commits",
       "value": 46.5,
-      "display": "46.5%"
+      "display": "47%"
     },
     {
       "key": "late_night_commits",
       "label": "Commits after midnight",
       "value": 389,
-      "display": "389"
+      "display": "389 commits"
     },
     {
       "key": "abandoned_startups",
-      "label": "Weekend startups abandoned",
+      "label": "Abandoned side projects",
       "value": 14,
-      "display": "14"
+      "display": "14 projects"
     },
     {
       "key": "dead_artifact_gb",
@@ -107,13 +107,13 @@
     },
     {
       "key": "stashes",
-      "label": "Forgotten git stashes",
+      "label": "Git stashes",
       "value": 57,
-      "display": "57"
+      "display": "57 stashes"
     },
     {
       "key": "uptime_days",
-      "label": "Longest uptime streak",
+      "label": "Longest uptime",
       "value": 41.3,
       "display": "41.3 days"
     },
@@ -121,26 +121,20 @@
       "key": "crashes",
       "label": "Crashes survived",
       "value": 9,
-      "display": "9"
+      "display": "9 crashes"
     },
     {
       "key": "late_night_visits",
-      "label": "Late-night tabs",
+      "label": "Late-night page loads",
       "value": 1203,
-      "display": "1,203"
-    },
-    {
-      "key": "meeting_hours",
-      "label": "Meeting hours",
-      "value": 312.5,
-      "display": "312.5 h"
+      "display": "1,203 visits"
     }
   ],
   "tiers": [
     {
       "metric": "Rage",
       "tier": "Feral",
-      "emoji": "🤬"
+      "emoji": "🐺"
     },
     {
       "metric": "Spend",
@@ -149,22 +143,22 @@
     },
     {
       "metric": "Graveyard",
-      "tier": "Necromancer",
+      "tier": "Graveyard Keeper",
       "emoji": "🪦"
     },
     {
       "metric": "Uptime",
-      "tier": "Never Sleeps",
-      "emoji": "🔋"
+      "tier": "Undead",
+      "emoji": "🧟"
     }
   ],
   "badges": [
-    "🕵️ On-The-Clock Strategist",
-    "🤖 AI Couple's Counseling",
-    "🪦 Graveyard Curator",
-    "🔥 Live Dangerously",
-    "🔋 Silicon Endurance",
-    "📅 Calendar Gladiator"
+    "AI Couple's Counseling",
+    "Pair Programming Pro",
+    "Graveyard Curator",
+    "Live Dangerously",
+    "Silicon Endurance",
+    "Nocturnal Committer"
   ],
   "agents": [
     "Claude Code",

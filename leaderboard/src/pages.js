@@ -1,7 +1,7 @@
 // @ts-check
 // Server-rendered pages. Every dynamic value goes through html`` (auto-escaped).
 
-import { ARCHETYPE_BY_TITLE, ARCHETYPES, CATEGORIES, GITHUB_AVATAR_PREFIX, PROJECT } from "./config.js";
+import { ARCHETYPE_BY_TITLE, ARCHETYPES, BADGE_BY_TITLE, CATEGORIES, GITHUB_AVATAR_PREFIX, PROJECT } from "./config.js";
 import { ctaBlock, html, page, raw, topbar } from "./html.js";
 import { ICONS, buildIntent, cardCaption } from "./share.js";
 
@@ -16,13 +16,25 @@ export function avatarSrc(url, size = 96) {
 }
 
 /**
+ * Page/OG/Twitter description: only server-generated text (the headline is built from
+ * whitelisted numbers in validate.js; nothing the client typed).
+ * @param {Card} card
+ */
+export function cardDescription(card) {
+  const tail = `Chaos score ${card.chaos_score}/100.`;
+  return card.hook.endsWith(tail) ? card.hook : `${card.hook} ${tail}`;
+}
+
+/**
+ * `card` must come from validateCard (stored payloads are re-validated before rendering), so
+ * every string here is from the config.js whitelists or server formatting.
  * @param {{ row: CardRow, card: Card, origin: string, nonce: string, justClaimed: boolean }} p
  */
 export function cardPage({ row, card, origin, nonce, justClaimed }) {
   const url = `${origin}/c/${row.id}`;
   const ogImage = `${origin}/c/${row.id}/og.png`;
   const title = `${card.archetype_emoji} ${card.archetype_title} · ${PROJECT.name} ${card.year}`;
-  const desc = card.hook || `My ${card.year} developer year, wrapped. Chaos score ${card.chaos_score}/100.`;
+  const desc = cardDescription(card);
   const claimed = !!(row.gh_login && row.gh_id);
   const avatar = avatarSrc(row.gh_avatar, 64);
 
@@ -55,7 +67,10 @@ ${claimed && row.listed ? "" : raw('<meta name="robots" content="noindex">')}
     return html`<div class="mix-row"><span class="t"><span aria-hidden="true">${m.emoji}</span> ${m.title}</span><span class="p">${fmtPct(m.pct)}</span>
 <div class="bar" role="presentation"><span style="width:${Math.max(1.5, m.pct).toFixed(1)}%;background:${a?.color ?? "#121212"}"></span></div></div>`;
   });
-  const badges = card.badges.map((b) => html`<span class="chip">${b}</span>`);
+  const badges = card.badges.map((b) => {
+    const known = BADGE_BY_TITLE.get(b);
+    return known ? html`<span class="chip"><span aria-hidden="true">${known.icon}</span> ${known.title}</span>` : "";
+  });
 
   const body = html`${topbar(html`<a class="pill-link" href="/?year=${card.year}">Leaderboard &rarr;</a>`)}
 <main id="main" class="wrap card-page">
@@ -166,7 +181,7 @@ export function homePage({ year, years, boards, dist, origin, nonce }) {
     const ordered = ARCHETYPES.map((a) => ({ a, n: dist.find((d) => d.title === a.title)?.n ?? 0 })).filter((x) => x.n > 0);
     strip = html`<section class="strip" aria-labelledby="strip-h">
   <p class="kicker">The ${year} census &middot; ${total.toLocaleString("en-US")} dev${total === 1 ? "" : "s"}</p>
-  <h2 id="strip-h" class="strip-h"><b>${pct}%</b> of devs are ${ta?.short ?? top.title} <span aria-hidden="true">${ta?.emoji ?? ""}</span></h2>
+  <h2 id="strip-h" class="strip-h"><b>${pct}%</b> of devs are ${ta?.short ?? ""} <span aria-hidden="true">${ta?.emoji ?? ""}</span></h2>
   <div class="stack" role="img" aria-label="${ordered.map((x) => `${x.a.short}: ${Math.round((x.n / total) * 100)}%`).join(", ")}">
     ${ordered.map((x) => html`<span style="width:${((x.n / total) * 100).toFixed(2)}%;background:${x.a.color}" title="${x.a.short}"></span>`)}
   </div>
@@ -191,7 +206,7 @@ export function homePage({ year, years, boards, dist, origin, nonce }) {
           return html`<li><a class="row${idx < 3 ? ` top${idx + 1}` : ""}" href="/c/${r.id}">
   <span class="rank">${idx === 0 ? "👑" : idx + 1}</span>
   ${av ? html`<img class="av" src="${av}" alt="" width="44" height="44" loading="lazy">` : html`<span class="av ph" aria-hidden="true" style="background:${a?.color ?? "#a3ff12"}">${(r.gh_login[0] ?? "?").toUpperCase()}</span>`}
-  <span class="who"><b>@${r.gh_login}</b><span>${r.archetype_emoji || a?.emoji || ""} ${a?.short ?? r.archetype_title}</span></span>
+  <span class="who"><b>@${r.gh_login}</b><span>${a?.emoji ?? ""} ${a?.short ?? ""}</span></span>
   <span class="val"><b>${fmt(r.v)}</b><span>${c.unit}</span></span>
 </a></li>`;
         })}</ol>`

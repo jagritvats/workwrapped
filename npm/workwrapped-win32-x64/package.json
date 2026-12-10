@@ -1,5 +1,5 @@
 {
-  "name": "workwrapped-win32-x64",
+  "name": "@jagritvats/workwrapped-win32-x64",
   "version": "0.1.0",
   "description": "The Windows x64 binary for workwrapped. Install \"workwrapped\" instead of this package.",
   "keywords": ["workwrapped"],

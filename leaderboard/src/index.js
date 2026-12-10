@@ -185,7 +185,8 @@ async function home(env, url) {
 async function showCard(env, url, id) {
   const row = ID_RE.test(id) ? await getCard(env, id) : null;
   if (!row) return htmlMessage(404, "🫥", "Card not found", "It may have been deleted by its owner.", "/", "To the leaderboard");
-  // Re-validate on read: defense in depth if validation rules tighten later.
+  // Re-validate on read with the current whitelists: cards stored under older, looser rules
+  // render only whitelisted values and server-generated text.
   const v = validateCard(JSON.parse(row.payload));
   if (!v.ok) return htmlMessage(410, "🧹", "Card retired", "This card no longer passes validation.", "/", "To the leaderboard");
   const nonce = newNonce();

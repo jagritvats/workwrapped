@@ -17,7 +17,7 @@ pub const DEFAULT_INSTALL_CMD: &str = match option_env!("WORKWRAPPED_INSTALL_CMD
 /// Set `WORKWRAPPED_LEADERBOARD_URL=""` at runtime to hide "Post to leaderboard".
 pub const DEFAULT_LEADERBOARD_URL: &str = match option_env!("WORKWRAPPED_LEADERBOARD_URL") {
     Some(v) => v,
-    None => "https://workwrapped-leaderboard.jagritvats6.workers.dev",
+    None => "https://wrapped.crossroom.dev",
 };
 
 fn env_or(key: &str, default: &str) -> String {

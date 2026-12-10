@@ -11,8 +11,8 @@ const sample = JSON.parse(readFileSync(new URL("./sample-share.json", import.met
 
 const ARCH = {
   vibe: ["The 2 AM Vibe-Architect", "🌙"],
-  cmd: ["The Polite-Turned-Ferocious Prompt Commander", "🤬"],
-  founder: ["The Serial Weekend Founder", "🚀"],
+  cmd: ["The Polite-Turned-Ferocious Prompt Commander", "🫡"],
+  founder: ["The Serial Weekend Founder", "🪦"],
   phantom: ["The Corporate Phantom", "👻"],
   meeting: ["The Meeting Survivor & Tab Hoarder", "📅"],
   silicon: ["The Silicon Taskmaster", "🔋"],

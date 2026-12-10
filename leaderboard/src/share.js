@@ -35,8 +35,9 @@ export function buildIntent(target, text, url) {
 }
 
 /**
- * Caption for a stored card: archetype + emoji, the (validated, numbers-only) hook, the hashtag
- * and the install command. The card link itself is passed separately to each intent.
+ * Caption for a stored card: archetype + emoji, the server-generated headline (`hook`, built
+ * from whitelisted numbers in validate.js), the hashtag and the install command. The card link
+ * itself is passed separately to each intent.
  * @param {Pick<Card, "archetype_title" | "archetype_emoji" | "hook" | "year">} card
  */
 export function cardCaption(card) {

@@ -6,6 +6,23 @@ Spotify Wrapped, but for the stuff you actually did all year: the prompts you ye
 
 Nothing leaves your machine. No account, no daemon, no telemetry.
 
+<p align="center">
+  <img src="docs/screenshots/wrapped-archetype.png" width="200" alt="Finale slide: your 2026 archetype, The Polite-Turned-Ferocious Prompt Commander, with an archetype blend and tier badges">
+  <img src="docs/screenshots/wrapped-politeness-decay.png" width="200" alt="Act II slide: the politeness decay curve, polite vs rage prompts month by month">
+  <img src="docs/screenshots/wrapped-dev-graveyard.png" width="200" alt="Act III slide: the dev graveyard, abandoned weekend startups, oldest git stash and dead build artifacts">
+  <img src="docs/screenshots/wrapped-receipt.png" width="200" alt="Finale slide: receipt-style summary card with a QR code">
+</p>
+
+<details>
+<summary><b>The terminal recap</b></summary>
+<br>
+<p align="center">
+  <img src="docs/screenshots/terminal-recap.png" width="820" alt="Colored terminal recap: headline, also-this-year stats, Act I laptop forensics and Act II agent therapy with politeness decay bars">
+</p>
+</details>
+
+<sub>Screenshots use `workwrapped demo`, fictional data. Try it yourself: `npx workwrapped demo`.</sub>
+
 ## Install
 
 No install needed if you have Node.js 16+:

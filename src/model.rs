@@ -160,7 +160,8 @@ pub struct SharePayload {
     pub archetype_mix: Vec<ArchetypeShare>,
     pub chaos_score: u8,
     pub caffeine_index: u8,
-    /// Rendered cover hook text (numbers only, never names).
+    /// Rendered cover hook text. Always a BUILT-IN template rendered with numbers /
+    /// fixed words; a user `--hook` template never reaches it (local display only).
     pub hook: String,
     /// Leaderboard metrics, fixed keys (see `SHARE_METRIC_KEYS`).
     pub metrics: Vec<ShareMetric>,
@@ -187,7 +188,94 @@ pub const SHARE_METRIC_KEYS: &[&str] = &[
     "uptime_days",
     "crashes",
     "late_night_visits",
-    "meeting_hours",
+];
+
+// The lists below are the complete share-side vocabulary. The leaderboard mirrors them
+// verbatim (one literal per line, parsed by a leaderboard unit test): keep that layout.
+
+/// Badge titles `SharePayload::badges` may carry. Job-hunting, shopping and calendar
+/// badges are deliberately absent: they stay in the local deck only.
+pub const BADGE_TITLES: &[&str] = &[
+    "AI Couple's Counseling",
+    "Prompt Machine",
+    "Pair Programming Pro",
+    "Graveyard Curator",
+    "Commit Archeologist",
+    "Live Dangerously",
+    "Silicon Endurance",
+    "Goldfish Search Memory",
+    "Docs Spelunker",
+    "Digital Packrat",
+    "Nocturnal Committer",
+    "Local Legend",
+];
+
+/// Canonical agent product names `SharePayload::agents` may carry.
+pub const KNOWN_AGENTS: &[&str] = &[
+    "Claude Code",
+    "Codex CLI",
+    "Codex",
+    "OpenCode",
+    "Gemini CLI",
+    "Antigravity",
+    "Aider",
+    "Cline",
+    "Roo Code",
+    "Cursor",
+    "GitHub Copilot",
+    "Copilot",
+    "Windsurf",
+    "Amp",
+    "Goose",
+    "Continue",
+    "Kiro",
+    "Qwen Code",
+    "Crush",
+    "Zed",
+    "Devin",
+    "Jules",
+];
+
+/// Every (metric, tier, emoji) triple `SharePayload::tiers` may carry.
+pub const TIER_NAMES: &[(&str, &str, &str)] = &[
+    ("Rage", "Zen", "🧘"),
+    ("Rage", "Testy", "😤"),
+    ("Rage", "Feral", "🐺"),
+    ("Rage", "Unhinged", "🌋"),
+    ("Politeness", "Drill Sergeant", "🪖"),
+    ("Politeness", "Straight Shooter", "🎯"),
+    ("Politeness", "Professional", "💼"),
+    ("Politeness", "Courteous", "🎩"),
+    ("Politeness", "Saint", "😇"),
+    ("Spend", "Free Tier", "🆓"),
+    ("Spend", "Hobbyist", "☕"),
+    ("Spend", "Power User", "⚡"),
+    ("Spend", "Whale", "🐋"),
+    ("Spend", "Kraken", "🦑"),
+    ("Night Owl", "Early Bird", "🐦"),
+    ("Night Owl", "Night Shift", "🌙"),
+    ("Night Owl", "Night Owl", "🦉"),
+    ("Night Owl", "Vampire", "🧛"),
+    ("Graveyard", "Finisher", "✅"),
+    ("Graveyard", "Tinkerer", "🔧"),
+    ("Graveyard", "Serial Starter", "🚀"),
+    ("Graveyard", "Graveyard Keeper", "🪦"),
+    ("Graveyard", "Necromancer", "💀"),
+    ("Uptime", "Well Rested", "😴"),
+    ("Uptime", "Light Sleeper", "💡"),
+    ("Uptime", "Marathoner", "🏃"),
+    ("Uptime", "Iron Laptop", "🔋"),
+    ("Uptime", "Undead", "🧟"),
+];
+
+/// Every (archetype title, emoji) pair `SharePayload::archetype_*` may carry.
+pub const ARCHETYPES: &[(&str, &str)] = &[
+    ("The 2 AM Vibe-Architect", "🌙"),
+    ("The Polite-Turned-Ferocious Prompt Commander", "🫡"),
+    ("The Serial Weekend Founder", "🪦"),
+    ("The Corporate Phantom", "👻"),
+    ("The Meeting Survivor & Tab Hoarder", "📅"),
+    ("The Silicon Taskmaster", "🔋"),
 ];
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -500,6 +588,10 @@ pub struct FinaleSummary {
     pub badges: Vec<AwardBadge>,
     pub headline_stats: Vec<HeadlineStat>,
     pub executive_roast: String,
+    /// Share-safe executive roast: never mentions job boards, shopping, meetings or
+    /// browsing. The deck shows it instead of `executive_roast` in share-safe mode.
+    #[serde(default)]
+    pub executive_roast_safe: String,
     #[serde(default)]
     pub archetype_emoji: String,
     /// Score share across all archetypes, sorted desc (first = winner).
@@ -523,7 +615,8 @@ pub struct FinaleSummary {
     /// `hook_template` rendered with `hook_vars`.
     #[serde(default)]
     pub hook: String,
-    /// Ready-to-paste share caption (includes links.install_cmd / repo url).
+    /// Ready-to-paste share caption (includes links.install_cmd / repo url). Built only
+    /// from built-in fragments, numbers and the link; never from the user's hook.
     #[serde(default)]
     pub share_caption: String,
 }

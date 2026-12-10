@@ -78,12 +78,48 @@ test("card page escapes payload text and renders contract fields", () => {
   const card = validateCard(sample).card;
   const row = { id: "abcdefghijkm", gh_id: 1, gh_login: "octocat", gh_avatar: "https://avatars.githubusercontent.com/u/1?v=4", listed: 1 };
   const html = cardPage({ row, card, origin: "https://ww.example", nonce: "N", justClaimed: true });
-  assert.ok(html.includes("&#34;You&#39;re absolutely right&#34;"));
+  assert.ok(html.includes("Agent apologies") && html.includes("311 apologies"));
+  assert.ok(html.includes("7,676 prompts to coding agents. 2,188 of them in rage. Chaos score 87/100."));
+  assert.ok(html.includes("AI Couple&#39;s Counseling") && html.includes("Feral"));
   assert.ok(html.includes('content="https://ww.example/c/abcdefghijkm/og.png"'));
   assert.ok(html.includes("summary_large_image"));
   assert.ok(html.includes("@octocat"));
   assert.ok(html.includes("npx workwrapped"));
   assert.ok(!html.includes('name="robots"'));
+});
+
+// The audit's adversarial payload, both as a fresh POST body and as a card stored under the
+// old (free-text) rules: nothing of it may reach the HTML, OG/Twitter meta or share caption.
+const ADVERSARIAL = ["ACME", "acme", "Jane Doe", "Globex", "/home/jagri", "acme-payroll", "03:47", "2026-03-04", "Employer", "🇺🇸"];
+function adversarialCard() {
+  const c = JSON.parse(readFileSync(new URL("../sample-share.json", import.meta.url), "utf8"));
+  c.hook = "see /home/jagri/acme-payroll 2026-03-04 03:47";
+  c.archetype_emoji = "🇺🇸";
+  c.metrics[0] = { key: "prompts", label: "Prompts at ACME payroll", value: 7676, display: "Jane Doe" };
+  c.metrics.push({ key: "meeting_hours", label: "Meetings with Jane Doe", value: 3, display: "3 h at ACME" });
+  c.badges = ["Interviewing at Globex", "🤖 AI Couple's Counseling"];
+  c.agents = ["acme-internal-bot", "Claude Code"];
+  c.tiers = [{ metric: "Employer", tier: "ACME", emoji: "🏢" }, { metric: "Rage", tier: "Feral", emoji: "🤬" }];
+  return c;
+}
+
+test("adversarial payload never reaches the card page, OG/Twitter meta or caption", () => {
+  const card = validateCard(adversarialCard()).card;
+  const row = { id: "abcdefghijkm", gh_id: 1, gh_login: "octocat", gh_avatar: null, listed: 1 };
+  const out = cardPage({ row, card, origin: "https://ww.example", nonce: "N", justClaimed: false });
+  const unesc = (s) => s.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
+  const plain = decodeURIComponent(unesc(out).replace(/%(?![0-9A-F]{2})/gi, "%25"));
+  for (const bad of ADVERSARIAL) assert.ok(!plain.includes(bad), bad);
+  const meta = (name) => unesc(out.match(new RegExp(`(?:property|name)="${name}" content="([^"]*)"`))[1]);
+  const expected = "7,676 prompts to coding agents. 2,188 of them in rage. Chaos score 87/100.";
+  assert.equal(meta("description"), expected);
+  assert.equal(meta("og:description"), expected);
+  assert.equal(meta("twitter:description"), expected);
+  assert.ok(plain.includes("Prompts sent") && plain.includes("7,676 prompts"));
+  assert.ok(plain.includes(`<span aria-hidden="true">🤖</span> AI Couple's Counseling`));
+  assert.ok(plain.includes(`<span aria-hidden="true">🐺</span>Rage: Feral`));
+  assert.ok(plain.includes(`<div class="r-emoji" aria-hidden="true">🪦</div>`));
+  assert.ok(plain.includes("Agents on payroll: Claude Code"));
 });
 
 test("home page renders empty state and populated board", () => {
@@ -92,7 +128,7 @@ test("home page renders empty state and populated board", () => {
   const full = homePage({
     year: 2026,
     years: [2026, 2025],
-    boards: { rage: [{ id: "abcdefghijkm", gh_login: "o<b>", gh_avatar: "javascript:alert(1)", archetype_title: "The Corporate Phantom", archetype_emoji: "👻", v: 1234 }] },
+    boards: { rage: [{ id: "abcdefghijkm", gh_login: "o<b>", gh_avatar: "javascript:alert(1)", archetype_title: "The Corporate Phantom", v: 1234 }] },
     dist: [{ title: "The Serial Weekend Founder", n: 31 }, { title: "The Corporate Phantom", n: 69 }],
     origin: "https://x",
     nonce: "N",

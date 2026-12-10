@@ -7,7 +7,7 @@
 use crate::model::{
     AgentTherapyAct, ArchetypeShare, AwardBadge, DevGraveyardAct, FinaleSummary, HeadlineStat,
     LaptopAct, ShareMetric, SharePayload, StoryHook, TierLabel, TortureAndCalendarAct,
-    WrappedReport, SHARE_METRIC_KEYS,
+    WrappedReport, ARCHETYPES, BADGE_TITLES, KNOWN_AGENTS, SHARE_METRIC_KEYS, TIER_NAMES,
 };
 use crate::text::{group, plural};
 use std::collections::{BTreeMap, HashMap};
@@ -49,15 +49,20 @@ impl Arch {
         Arch::SiliconTaskmaster,
     ];
 
-    fn title(self) -> &'static str {
+    /// Index into [`ARCHETYPES`] (same order as `Arch::ALL`).
+    fn index(self) -> usize {
         match self {
-            Arch::VibeArchitect => "The 2 AM Vibe-Architect",
-            Arch::PromptCommander => "The Polite-Turned-Ferocious Prompt Commander",
-            Arch::WeekendFounder => "The Serial Weekend Founder",
-            Arch::CorporatePhantom => "The Corporate Phantom",
-            Arch::MeetingSurvivor => "The Meeting Survivor & Tab Hoarder",
-            Arch::SiliconTaskmaster => "The Silicon Taskmaster",
+            Arch::VibeArchitect => 0,
+            Arch::PromptCommander => 1,
+            Arch::WeekendFounder => 2,
+            Arch::CorporatePhantom => 3,
+            Arch::MeetingSurvivor => 4,
+            Arch::SiliconTaskmaster => 5,
         }
+    }
+
+    fn title(self) -> &'static str {
+        ARCHETYPES[self.index()].0
     }
 
     fn subtitle(self) -> &'static str {
@@ -72,14 +77,7 @@ impl Arch {
     }
 
     fn emoji(self) -> &'static str {
-        match self {
-            Arch::VibeArchitect => "🌙",
-            Arch::PromptCommander => "🫡",
-            Arch::WeekendFounder => "🪦",
-            Arch::CorporatePhantom => "👻",
-            Arch::MeetingSurvivor => "📅",
-            Arch::SiliconTaskmaster => "🔋",
-        }
+        ARCHETYPES[self.index()].1
     }
 
     fn from_title(title: &str) -> Option<Arch> {
@@ -203,6 +201,7 @@ fn archetype_mix(scores: &[(Arch, f64); 6], win: Arch) -> Vec<ArchetypeShare> {
 // FACTS: every derived number, computed once
 // ============================================================================
 
+#[derive(Clone)]
 struct Facts {
     year: i32,
     days: f64,
@@ -398,6 +397,26 @@ impl Facts {
     fn danger(&self) -> u64 {
         self.force + self.rmrf + self.kill9
     }
+
+    /// Copy with every browsing / job / shopping / calendar number zeroed, so text built
+    /// from it can never mention those (used for share-safe copy).
+    fn share_safe(&self) -> Facts {
+        Facts {
+            total_visits: 0,
+            job: 0,
+            shop: 0,
+            late_visits: 0,
+            unread_bm: 0,
+            screenshots: 0,
+            meetings: 0,
+            meeting_hours: 0.0,
+            fri: 0,
+            b2b: 0,
+            amnesia_top: 0,
+            spirals: 0,
+            ..self.clone()
+        }
+    }
 }
 
 // ============================================================================
@@ -545,6 +564,7 @@ pub fn synthesize_finale(
         badges: build_badges(act1, act2, act3, act4, &f),
         headline_stats: build_headline_stats(act1, act2, act3, act4, &f),
         executive_roast: build_executive_roast(arch, &f),
+        executive_roast_safe: build_executive_roast(arch, &f.share_safe()),
         archetype_emoji: arch.emoji().to_string(),
         archetype_mix: archetype_mix(&scores, arch),
         compliment: build_compliment(arch, &f),
@@ -593,6 +613,9 @@ pub fn finalize_report(report: &mut WrappedReport, hook_template: Option<&str>) 
     if fin.tiers.is_empty() {
         fin.tiers = build_tiers(&f);
     }
+    if fin.executive_roast_safe.is_empty() {
+        fin.executive_roast_safe = build_executive_roast(arch, &f.share_safe());
+    }
 
     let candidates = build_hook_candidates(&f);
     fin.hooks = candidates.iter().map(|c| c.hook.clone()).collect();
@@ -600,20 +623,26 @@ pub fn finalize_report(report: &mut WrappedReport, hook_template: Option<&str>) 
     let tiers = build_tiers(&f);
     fin.hook_vars = build_hook_vars(&f, arch, fin.chaos_score, fin.caffeine_index, &tiers);
 
+    // The top non-sensitive BUILT-IN template. This is the only template whose rendering
+    // may ever leave the machine (`share.hook`).
+    let auto_template = candidates
+        .iter()
+        .find(|c| !c.hook.sensitive)
+        .map(|c| c.template.clone())
+        .unwrap_or_else(|| {
+            "My {year}: chaos score {chaos}/100, caffeine index {caffeine}/100.".to_string()
+        });
+    let share_hook = render_hook(&auto_template, &fin.hook_vars);
+
+    // A user template (`--hook` / WORKWRAPPED_HOOK) is free text: local display only.
     let user_template = hook_template.map(str::trim).filter(|t| !t.is_empty());
     fin.hook_template = match user_template {
         Some(t) => t.to_string(),
-        None => candidates
-            .iter()
-            .find(|c| !c.hook.sensitive)
-            .map(|c| c.template.clone())
-            .unwrap_or_else(|| {
-                "My {year}: chaos score {chaos}/100, caffeine index {caffeine}/100.".to_string()
-            }),
+        None => auto_template,
     };
     fin.hook = render_hook(&fin.hook_template, &fin.hook_vars);
 
-    report.share = build_share(report, arch, &scores, &tiers);
+    report.share = build_share(report, arch, &scores, &tiers, share_hook);
     report.finale.share_caption = build_caption(report, arch, &candidates);
 }
 
@@ -808,7 +837,7 @@ fn main_roast(arch: Arch, f: &Facts) -> String {
                     plural(f.b2b, "back-to-back marathon", "back-to-back marathons")
                 )
             } else {
-                "Your calendar has more recurring invites than your codebase has tests.".to_string()
+                "You have more recurring invites than your codebase has tests.".to_string()
             }
         }
         Arch::SiliconTaskmaster => {
@@ -987,6 +1016,10 @@ fn build_compliment(arch: Arch, f: &Facts) -> String {
 // ============================================================================
 
 fn tier(metric: &str, tier: &str, emoji: &str) -> TierLabel {
+    debug_assert!(
+        TIER_NAMES.contains(&(metric, tier, emoji)),
+        "tier ({metric}, {tier}, {emoji}) missing from model::TIER_NAMES"
+    );
     TierLabel {
         metric: metric.to_string(),
         tier: tier.to_string(),
@@ -1156,8 +1189,10 @@ fn compute_caffeine_index(
 // BADGES (only unlock on meaningful numbers; details mention nonzero parts only)
 // ============================================================================
 
-/// Every badge title this module can award (the share payload only carries these).
-const BADGE_TITLES: &[&str] = &[
+/// Every badge title this module can award locally. Only those also in
+/// [`BADGE_TITLES`] (no job/shopping/calendar badges) ever reach the share payload.
+#[cfg(test)]
+const ALL_BADGE_TITLES: &[&str] = &[
     "AI Couple's Counseling",
     "Prompt Machine",
     "Pair Programming Pro",
@@ -1432,13 +1467,13 @@ fn build_headline_stats(
 ) -> Vec<HeadlineStat> {
     let mut stats = Vec::with_capacity(8);
 
+    // Receipt lines are share-safe by construction: nothing here derives from job
+    // hunting, shopping, meetings or classified browsing domains / search queries.
     if act1.available {
-        if f.job + f.shop > 0 {
-            stats.push(stat(
-                "Work-Hour Stealth Tabs",
-                group(f.job + f.shop),
-                "Act I",
-            ));
+        if f.screenshots > 0 {
+            stats.push(stat("Screenshots Hoarded", group(f.screenshots), "Act I"));
+        } else if f.late_visits > 0 {
+            stats.push(stat("Late-Night Page Loads", group(f.late_visits), "Act I"));
         }
         if f.unread_bm > 0 {
             stats.push(stat(
@@ -1483,24 +1518,10 @@ fn build_headline_stats(
                 "Act IV",
             ));
         }
-        if act4.total_meetings > 0 {
-            stats.push(stat(
-                "Meeting Time Served",
-                format!("{} hrs", dec1(f.meeting_hours)),
-                "Act IV",
-            ));
-        } else if f.amnesia_top > 0 {
-            stats.push(stat(
-                "Top Search Amnesia",
-                format!("{}x", group(f.amnesia_top)),
-                "Act IV",
-            ));
-        } else if f.spirals > 0 {
-            stats.push(stat(
-                "Docs Rabbit Holes",
-                plural(f.spirals, "spiral", "spirals"),
-                "Act IV",
-            ));
+        if f.crashes > 0 {
+            stats.push(stat("Crashes Survived", group(f.crashes), "Act IV"));
+        } else if f.sleep_wake > 0 {
+            stats.push(stat("Sleep/Wake Cycles", group(f.sleep_wake), "Act IV"));
         }
     }
 
@@ -2191,32 +2212,6 @@ pub fn render_hook(template: &str, vars: &BTreeMap<String, String>) -> String {
 // SHARE PAYLOAD + CAPTION (PII-free by construction)
 // ============================================================================
 
-/// Product names the share payload may carry (canonical spelling).
-const KNOWN_AGENTS: &[&str] = &[
-    "Claude Code",
-    "Codex CLI",
-    "Codex",
-    "OpenCode",
-    "Gemini CLI",
-    "Antigravity",
-    "Aider",
-    "Cline",
-    "Roo Code",
-    "Cursor",
-    "GitHub Copilot",
-    "Copilot",
-    "Windsurf",
-    "Amp",
-    "Goose",
-    "Continue",
-    "Kiro",
-    "Qwen Code",
-    "Crush",
-    "Zed",
-    "Devin",
-    "Jules",
-];
-
 fn canonical_agent(name: &str) -> Option<&'static str> {
     let n = name.trim();
     KNOWN_AGENTS
@@ -2347,16 +2342,12 @@ fn build_share_metrics(f: &Facts) -> Vec<ShareMetric> {
             plural(f.late_visits, "visit", "visits"),
         ));
     }
-    if f.meetings > 0 {
-        m.push(metric(
-            "meeting_hours",
-            "Meeting hours",
-            (f.meeting_hours * 10.0).round() / 10.0,
-            format!("{} h", dec1(f.meeting_hours)),
-        ));
-    }
-    // Defense in depth: only contract keys, never job hunting.
-    m.retain(|x| SHARE_METRIC_KEYS.contains(&x.key.as_str()) && !x.key.contains("job"));
+    // Defense in depth: only contract keys, never job hunting / calendar data.
+    m.retain(|x| {
+        SHARE_METRIC_KEYS.contains(&x.key.as_str())
+            && !x.key.contains("job")
+            && !x.key.contains("meeting")
+    });
     // Keep the contract order.
     m.sort_by_key(|x| {
         SHARE_METRIC_KEYS
@@ -2367,11 +2358,13 @@ fn build_share_metrics(f: &Facts) -> Vec<ShareMetric> {
     m
 }
 
+/// `hook` must be the rendering of a BUILT-IN template (see [`finalize_report`]).
 fn build_share(
     report: &WrappedReport,
     arch: Arch,
     scores: &[(Arch, f64); 6],
     tiers: &[TierLabel],
+    hook: String,
 ) -> SharePayload {
     let f = Facts::from_report(report);
     let mut agents: Vec<String> = Vec::new();
@@ -2398,9 +2391,17 @@ fn build_share(
         archetype_mix: archetype_mix(scores, arch),
         chaos_score: report.finale.chaos_score.min(100),
         caffeine_index: report.finale.caffeine_index.min(100),
-        hook: report.finale.hook.clone(),
+        hook,
         metrics: build_share_metrics(&f),
-        tiers: tiers.to_vec(),
+        tiers: tiers
+            .iter()
+            .filter(|t| {
+                TIER_NAMES
+                    .iter()
+                    .any(|(m, n, e)| *m == t.metric && *n == t.tier && *e == t.emoji)
+            })
+            .cloned()
+            .collect(),
         badges,
         agents,
     }
@@ -2597,6 +2598,7 @@ pub fn apply_redaction(report: &mut WrappedReport) {
     scrub_text(&mut report.act4_torture.roast_line, &replacements);
     let fin = &mut report.finale;
     scrub_text(&mut fin.executive_roast, &replacements);
+    scrub_text(&mut fin.executive_roast_safe, &replacements);
     scrub_text(&mut fin.archetype_tagline, &replacements);
     scrub_text(&mut fin.compliment, &replacements);
     scrub_text(&mut fin.hook_template, &replacements);
@@ -3138,7 +3140,9 @@ mod tests {
             r.finale.hook,
             "You sent 7,676 prompts. 2,188 of them were angry. {mystery}"
         );
-        assert_eq!(r.share.hook, r.finale.hook);
+        // The user's template is local-only: share.hook stays the built-in auto hook.
+        assert_ne!(r.share.hook, r.finale.hook);
+        assert!(!r.share.hook.contains("mystery"));
         // blank template -> auto
         finalize_report(&mut r, Some("   "));
         assert!(!r.finale.hook.contains("mystery"));
@@ -3349,6 +3353,268 @@ mod tests {
         assert!(!hook_var_names().iter().any(|v| v.contains("job")));
         assert_eq!(r.share.archetype_mix.len(), 6);
         assert!(!r.share.hook.is_empty());
+    }
+
+    #[test]
+    fn user_hook_free_text_never_reaches_share_or_caption() {
+        let evil = "my boss Jane Doe at ACME is {archetype}, see /home/jagri/acme-payroll";
+        let needles = [
+            "boss",
+            "Jane",
+            "Doe",
+            "ACME",
+            "acme",
+            "payroll",
+            "/home/jagri",
+            "see /",
+        ];
+        for base in [
+            sample_report(),
+            real_like_report(),
+            crate::demo::build_demo_report(2026, false),
+            WrappedReport {
+                year: 2026,
+                ..Default::default()
+            },
+        ] {
+            let mut auto = base.clone();
+            finalize_report(&mut auto, None);
+            let mut r = base;
+            finalize_report(&mut r, Some(evil));
+            // Local display honours the user's template...
+            assert_eq!(r.finale.hook_template, evil);
+            assert!(r.finale.hook.contains("Jane Doe"));
+            // ...but nothing the user typed leaves the machine.
+            let json = serde_json::to_string(&r.share).unwrap();
+            for n in needles {
+                assert!(!json.contains(n), "share leaked {n:?}: {json}");
+                assert!(
+                    !r.finale.share_caption.contains(n),
+                    "caption leaked {n:?}: {}",
+                    r.finale.share_caption
+                );
+            }
+            assert_eq!(r.share, auto.share, "user hook changed the share payload");
+            assert_eq!(r.finale.share_caption, auto.finale.share_caption);
+            assert_eq!(r.share.hook, auto.finale.hook);
+        }
+        // Same through the env-style path with redaction on top.
+        let mut r = sample_report();
+        finalize_report(&mut r, Some(evil));
+        apply_redaction(&mut r);
+        let json = serde_json::to_string(&r.share).unwrap();
+        for n in needles {
+            assert!(!json.contains(n), "share leaked {n:?} after redaction");
+        }
+    }
+
+    #[test]
+    fn executive_roast_safe_never_mentions_sensitive_specifics() {
+        let banned = [
+            "job",
+            "shop",
+            "meeting",
+            "visit",
+            "brows",
+            "procurement",
+            " tab",
+            "slack",
+            "levels.fyi",
+            "page load",
+            "calendar",
+        ];
+        let mut reports = vec![
+            sample_report(),
+            real_like_report(),
+            crate::demo::build_demo_report(2026, false),
+        ];
+        // Force every archetype's sensitive branches to fire.
+        let mut heavy = sample_report();
+        heavy.act1_laptop.available = true;
+        heavy.act1_laptop.total_visits = 90_000;
+        heavy.act1_laptop.work_hour_job_hunting_visits = 50_000;
+        heavy.act1_laptop.work_hour_shopping_visits = 40_000;
+        heavy.act1_laptop.late_night_visits = 30_000;
+        heavy.act4_torture.total_meetings = 900;
+        heavy.act4_torture.total_meeting_hours = 5_000.0;
+        heavy.act4_torture.friday_after_4pm_ambushes = 50;
+        heavy.act4_torture.back_to_back_marathons = 80;
+        reports.push(heavy);
+        for base in reports {
+            for arch in Arch::ALL {
+                let mut r = base.clone();
+                r.finale = synthesize_finale(
+                    &r.act1_laptop,
+                    &r.act2_agents,
+                    &r.act3_graveyard,
+                    &r.act4_torture,
+                );
+                r.finale.archetype_title = arch.title().to_string();
+                r.finale.executive_roast_safe.clear();
+                finalize_report(&mut r, None);
+                let safe = r.finale.executive_roast_safe.to_lowercase();
+                assert!(!safe.is_empty(), "{arch:?}");
+                for b in banned {
+                    assert!(
+                        !safe.contains(b),
+                        "{arch:?} safe roast mentions {b:?}: {safe}"
+                    );
+                }
+                let f = Facts::from_report(&r);
+                assert_eq!(
+                    r.finale.executive_roast_safe,
+                    build_executive_roast(arch, &f.share_safe())
+                );
+            }
+        }
+        // The plain roast for a phantom does mention job boards (local only).
+        let mut heavy = sample_report();
+        heavy.act1_laptop.work_hour_job_hunting_visits = 50_000;
+        let f = Facts::from_report(&heavy);
+        assert!(build_executive_roast(Arch::CorporatePhantom, &f).contains("job-board"));
+        assert!(!build_executive_roast(Arch::CorporatePhantom, &f.share_safe()).contains("job"));
+    }
+
+    #[test]
+    fn headline_stats_never_derive_from_sensitive_sources() {
+        let banned = [
+            "job", "shop", "meeting", "stealth", "search", "docs", "rabbit", "calendar",
+        ];
+        let mut heavy = sample_report();
+        heavy.act1_laptop.available = true;
+        heavy.act1_laptop.work_hour_job_hunting_visits = 50_000;
+        heavy.act1_laptop.work_hour_shopping_visits = 40_000;
+        heavy.act4_torture.total_meetings = 900;
+        heavy.act4_torture.total_meeting_hours = 5_000.0;
+        heavy.act4_torture.wikipedia_or_docs_spirals = 40;
+        heavy.act4_torture.repeated_search_amnesia = vec![NamedCount {
+            name: "how to quit".into(),
+            count: 30,
+        }];
+        let mut no_hw = heavy.clone();
+        no_hw.act4_torture.unexpected_reboots_or_crashes = 0;
+        no_hw.act4_torture.total_sleep_wake_cycles = 0;
+        for r in [
+            heavy,
+            no_hw,
+            real_like_report(),
+            crate::demo::build_demo_report(2026, false),
+        ] {
+            let stats = build_headline_stats(
+                &r.act1_laptop,
+                &r.act2_agents,
+                &r.act3_graveyard,
+                &r.act4_torture,
+                &Facts::from_report(&r),
+            );
+            assert!(!stats.is_empty());
+            for st in &stats {
+                let text = format!("{} {}", st.label, st.value).to_lowercase();
+                for b in banned {
+                    assert!(!text.contains(b), "headline stat {text:?} mentions {b:?}");
+                }
+            }
+            // The same must hold for what the demo/synth path actually stored.
+            for st in &r.finale.headline_stats {
+                let text = format!("{} {}", st.label, st.value).to_lowercase();
+                assert!(
+                    !text.contains("stealth") && !text.contains("meeting"),
+                    "{text}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn share_vocabulary_is_closed() {
+        assert!(!SHARE_METRIC_KEYS.contains(&"meeting_hours"));
+        assert!(!SHARE_METRIC_KEYS
+            .iter()
+            .any(|k| k.contains("job") || k.contains("meeting") || k.contains("shop")));
+        // Share badges are the awardable badges minus job/shopping/calendar ones.
+        for t in BADGE_TITLES {
+            assert!(ALL_BADGE_TITLES.contains(t), "{t} is not awardable");
+        }
+        let withheld: Vec<&str> = ALL_BADGE_TITLES
+            .iter()
+            .copied()
+            .filter(|t| !BADGE_TITLES.contains(t))
+            .collect();
+        assert_eq!(withheld, ["Calendar Gladiator", "On-The-Clock Strategist"]);
+        for (i, a) in Arch::ALL.into_iter().enumerate() {
+            assert_eq!(ARCHETYPES[i], (a.title(), a.emoji()));
+        }
+        assert_eq!(ARCHETYPES.len(), Arch::ALL.len());
+
+        let mut heavy = sample_report();
+        heavy.act1_laptop.work_hour_job_hunting_visits = 50_000;
+        heavy.act1_laptop.work_hour_shopping_visits = 40_000;
+        heavy.act4_torture.total_meetings = 900;
+        heavy.act4_torture.total_meeting_hours = 5_000.0;
+        heavy.act2_agents.agents_detected = vec![
+            "claude code".into(),
+            "Codex CLI".into(),
+            "my-secret-internal-agent".into(),
+            "/home/jagri/bin/agent".into(),
+        ];
+        heavy.finale = synthesize_finale(
+            &heavy.act1_laptop,
+            &heavy.act2_agents,
+            &heavy.act3_graveyard,
+            &heavy.act4_torture,
+        );
+        // Sanity: the withheld badges really were awarded locally.
+        let local: Vec<&str> = heavy
+            .finale
+            .badges
+            .iter()
+            .map(|b| b.title.as_str())
+            .collect();
+        assert!(local.contains(&"Calendar Gladiator"), "{local:?}");
+        assert!(local.contains(&"On-The-Clock Strategist"), "{local:?}");
+        for mut r in [
+            heavy,
+            sample_report(),
+            real_like_report(),
+            crate::demo::build_demo_report(2026, false),
+        ] {
+            finalize_report(&mut r, None);
+            let s = &r.share;
+            assert!(!s.metrics.iter().any(|m| m.key == "meeting_hours"));
+            for b in &s.badges {
+                assert!(
+                    BADGE_TITLES.contains(&b.as_str()),
+                    "badge {b} not whitelisted"
+                );
+            }
+            for a in &s.agents {
+                assert!(
+                    KNOWN_AGENTS.contains(&a.as_str()),
+                    "agent {a} not whitelisted"
+                );
+            }
+            for t in &s.tiers {
+                assert!(
+                    TIER_NAMES.contains(&(t.metric.as_str(), t.tier.as_str(), t.emoji.as_str())),
+                    "tier {t:?} not whitelisted"
+                );
+            }
+            assert!(ARCHETYPES.contains(&(s.archetype_title.as_str(), s.archetype_emoji.as_str())));
+            for m in &s.archetype_mix {
+                assert!(ARCHETYPES.contains(&(m.title.as_str(), m.emoji.as_str())));
+            }
+            let json = serde_json::to_string(s).unwrap().to_lowercase();
+            for bad in [
+                "job",
+                "shopping",
+                "meeting hours",
+                "gladiator",
+                "strategist",
+                "secret",
+            ] {
+                assert!(!json.contains(bad), "share contains {bad:?}: {json}");
+            }
+        }
     }
 
     #[test]

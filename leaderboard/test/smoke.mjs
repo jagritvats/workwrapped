@@ -6,7 +6,8 @@
 //   npm run smoke -- --keep  # leave the server running (prints PID) for manual poking
 
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -50,7 +51,7 @@ console.log(`starting wrangler dev on ${base}`);
 const dev = spawn(
   process.execPath,
   [wranglerBin, "dev", "--local", "--ip", "127.0.0.1", "--port", String(port), "--persist-to", persist,
-    "--var", "ENABLE_TEST_ROUTES:1", "--var", "RATE_LIMIT_CARDS_PER_HOUR:12", "--var", "GITHUB_CLIENT_ID:", "--var", "GITHUB_CLIENT_SECRET:",
+    "--var", "ENABLE_TEST_ROUTES:1", "--var", "RATE_LIMIT_CARDS_PER_HOUR:12", "--var", "GITHUB_CLIENT_ID:", "--var", "GITHUB_CLIENT_SECRET:", "--var", "PUBLIC_ORIGIN:", "--local-upstream", `127.0.0.1:${port}`,
     "--show-interactive-dev-session=false"],
   { cwd: root, env: { ...process.env, CI: "1" }, stdio: ["ignore", "pipe", "pipe"] }
 );
@@ -184,9 +185,10 @@ try {
     assert.ok(t.includes("The Serial Weekend Founder"));
     assert.ok(t.includes(`<meta property="og:image" content="${base}/c/${A.id}/og.png">`));
     assert.ok(t.includes('name="twitter:card" content="summary_large_image"'));
-    assert.ok(t.includes("&#34;You&#39;re absolutely right&#34;"), "label escaped");
+    assert.ok(t.includes("Agent apologies") && t.includes("311 apologies"), "server-rendered metric label/display");
+    assert.ok(t.includes('<meta property="og:description" content="7,676 prompts to coding agents. 2,188 of them in rage. Chaos score 87/100.">'));
     assert.ok(t.includes('name="robots" content="noindex"'), "unclaimed card is noindex");
-    assert.ok(t.includes("cargo install --git https://github.com/jagritvats/workwrapped"));
+    assert.ok(t.includes(`<code id="install-cmd">npx workwrapped</code>`));
   });
 
   await check("GET /c/:id/og.png serves the uploaded PNG (metadata stripped)", async () => {
@@ -274,6 +276,76 @@ try {
     assert.equal(r.status, 200);
     assert.equal((await fetch(`${base}/c/${A.id}`)).status, 404);
     assert.equal((await fetch(`${base}/c/${A.id}/og.png`)).status, 404);
+  });
+
+  // The audit's adversarial payload: accepted (201) but none of its free text may surface on
+  // the card page, OG/Twitter meta, /api/leaderboard JSON or the board.
+  const BAD = ["ACME", "acme", "Jane Doe", "Globex", "/home/jagri", "03:47", "2026-03-04", "Employer"];
+  const noBad = (where, t) => {
+    const plain = t.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
+    for (const b of BAD) assert.ok(!plain.includes(b), `${where} contains ${JSON.stringify(b)}`);
+  };
+  let ADV;
+  await check("adversarial payload: free text dropped from page, meta, API and board", async () => {
+    const c = structuredClone(sample);
+    c.year = 2025;
+    c.hook = "see /home/jagri/acme-payroll 2026-03-04 03:47";
+    c.metrics[0] = { key: "prompts", label: "Prompts at ACME payroll", value: 7676, display: "Jane Doe" };
+    c.badges = ["Interviewing at Globex", ...c.badges];
+    c.agents = ["acme-internal-bot", ...c.agents];
+    c.tiers = [{ metric: "Employer", tier: "ACME", emoji: "🏢" }, ...c.tiers];
+    const r = await post("/api/cards", { card: c });
+    ADV = await r.json();
+    assert.equal(r.status, 201, JSON.stringify(ADV));
+    assert.equal((await testClaim(ADV.id, tokenOf(ADV.claim_url), "adv-user", 4242)).status, 200);
+    const page = await text(`/c/${ADV.id}`);
+    assert.equal(page.r.status, 200);
+    noBad("card page", page.t);
+    assert.ok(page.t.includes("Prompts sent") && page.t.includes("7,676 prompts"));
+    assert.ok(page.t.includes('name="twitter:description" content="7,676 prompts to coding agents. 2,188 of them in rage. Chaos score 87/100."'));
+    const api = await fetch(`${base}/api/leaderboard?year=2025`);
+    const apiText = await api.text();
+    noBad("/api/leaderboard", apiText);
+    assert.ok(JSON.parse(apiText).categories.find((x) => x.id === "rage").entries.some((e) => e.card === ADV.id));
+    const board = await text("/?year=2025");
+    noBad("board", board.t);
+    assert.ok(board.t.includes(`/c/${ADV.id}`));
+  });
+
+  await check("legacy stored card (old free-text rules) is re-sanitized on render", async () => {
+    const id = "LegacyCard22";
+    const token = "L".repeat(43);
+    const old = structuredClone(sample);
+    old.year = 2024;
+    old.archetype_emoji = "🇺🇸";
+    old.hook = "see /home/jagri/acme-payroll 2026-03-04 03:47";
+    old.metrics[0] = { key: "prompts", label: "Prompts at ACME payroll", value: 7676, display: "Jane Doe" };
+    old.metrics.push({ key: "meeting_hours", label: "Meetings with Jane Doe", value: 3, display: "3 h" });
+    old.badges = ["Interviewing at Globex", "🤖 AI Couple's Counseling"];
+    old.agents = ["acme-internal-bot", "Claude Code"];
+    old.tiers = [{ metric: "Employer", tier: "ACME", emoji: "🏢" }];
+    const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
+    const hash = createHash("sha256").update(token).digest("hex");
+    const sql = `INSERT INTO cards (id, year, archetype_title, payload, created_at, claim_hash, delete_hash, has_image, chaos_score, rage_prompts)
+      VALUES (${q(id)}, 2024, ${q(old.archetype_title)}, ${q(JSON.stringify(old))}, 0, ${q(hash)}, ${q(hash)}, 0, 87, 2188);`;
+    const file = join(persist, "legacy.sql");
+    writeFileSync(file, sql);
+    const ex = spawnSync(process.execPath, [wranglerBin, "d1", "execute", "workwrapped-leaderboard", "--local", "--persist-to", persist, "--file", file], {
+      cwd: root,
+      encoding: "utf8",
+      env: { ...process.env, CI: "1" },
+    });
+    assert.equal(ex.status, 0, ex.stdout + ex.stderr);
+    assert.equal((await testClaim(id, token, "legacy-user", 4343)).status, 200);
+    const page = await text(`/c/${id}`);
+    assert.equal(page.r.status, 200);
+    noBad("legacy card page", page.t);
+    assert.ok(!page.t.includes("🇺🇸") && page.t.includes("🪦"), "canonical archetype emoji");
+    assert.ok(page.t.includes("AI Couple&#39;s Counseling") && page.t.includes("Claude Code"));
+    const board = await text("/?year=2024");
+    noBad("legacy board", board.t);
+    assert.ok(board.t.includes(`/c/${id}`) && !board.t.includes("🇺🇸"));
+    noBad("legacy /api/leaderboard", await (await fetch(`${base}/api/leaderboard?year=2024`)).text());
   });
 
   await check("per-IP rate limit kicks in (429)", async () => {

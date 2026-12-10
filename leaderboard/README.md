@@ -65,7 +65,7 @@ curl -s -X POST http://127.0.0.1:8787/api/cards -H 'content-type: application/js
 
 ```sh
 npm test        # unit tests (node:test, no extra deps)
-npm run smoke   # starts wrangler dev --local on a throwaway D1 (port 8799), runs end-to-end checks, stops it
+npm run smoke   # starts wrangler dev --local on a throwaway D1 (port 8799, or SMOKE_PORT), runs end-to-end checks, stops it
 ```
 
 The smoke test checks these:
@@ -82,6 +82,9 @@ The smoke test checks these:
 - A card can't be claimed by a second account.
 - A GitHub user gets one listed card per year.
 - Unlist and delete need the delete token.
+- A payload full of free text (hook, metric label/display, badge, agent, tier) is accepted, but
+  none of that text shows up on the card page, its OG/Twitter meta, `/api/leaderboard` or the
+  board. A card inserted straight into D1 under the old, looser rules renders clean too.
 - The per-IP rate limit returns 429.
 
 ## API
@@ -102,12 +105,20 @@ because the deck is usually opened from `file://`. No credentials or cookies are
   - `year` must be an integer from 2020 to 2100.
   - `archetype_title` must be one of the 6 known titles.
   - `chaos_score` and `caffeine_index` must be numbers. They're clamped to 0..100.
-  - `hook` must not contain links, markup or control characters. It's cut to 200 characters.
-- Decorative entries that fail checks are dropped instead of rejecting the card:
-  - Metrics must use a known key and have a finite value within that key's cap.
-  - Labels, tiers, badges and agents are limited in length and in which characters they can
-    use. Links, `@mentions` and `<>{}` aren't allowed.
-  - Emoji fields must be emoji only.
+- Nothing the client typed is stored or shown. The board carries stats only:
+  - `hook` is ignored. The card's headline is generated on the server from the stored
+    metrics with a few fixed templates (e.g. "7,676 prompts to coding agents. 2,188 of them in
+    rage."). It is also the page, `og:description` and `twitter:description` text.
+  - Metrics: only keys in `SHARE_METRIC_KEYS` (mirrored from `src/model.rs`) with a finite value
+    within that key's cap. Only `key` and `value` are read; the label and display string
+    ("Est. token spend", "$8,360") are rendered by the server from `METRICS` in `src/config.js`.
+  - Tiers must be an exact `(metric, tier)` pair from `TIER_NAMES`, badges an exact title from
+    `BADGE_TITLES`, agents a name from `KNOWN_AGENTS` (all mirrored from `src/model.rs` and
+    compared by unit tests). Anything else is dropped.
+  - Every emoji (archetype, mix, tier, badge) is the canonical one from `src/config.js`; the
+    client's emoji are ignored.
+- Stored cards are re-validated with the same rules every time they're rendered, so a card
+  stored under older, looser rules shows only whitelisted data.
 - `og_png` is optional. It's ignored unless it is a PNG of exactly 1200×630 and at most
   400 KB. Text, EXIF and unknown chunks are removed before it's stored.
 - Each hashed IP can create `RATE_LIMIT_CARDS_PER_HOUR` cards per hour (default 20). Over

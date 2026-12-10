@@ -8,7 +8,8 @@
   // Canonical home: every generated link and the GitHub OAuth callback use PUBLIC_ORIGIN.
   // workers.dev stays on as a fallback address.
   "workers_dev": true,
-  "routes": [{ "pattern": "workwrapped.crossroom.dev", "custom_domain": true }],
+  "routes": [{ "pattern": "workwrapped.crossroom.dev", "custom_domain": true },
+    { "pattern": "wrapped.crossroom.dev", "custom_domain": true }],
 
   // Static files (default OG image, favicon). The Worker handles everything else.
   "assets": { "directory": "./public", "binding": "ASSETS" },
@@ -25,7 +26,7 @@
   "vars": {
     // Set to your public origin if the Worker sits behind a proxy/custom domain
     // and request URLs don't reflect it (empty = use the request's origin).
-    "PUBLIC_ORIGIN": "https://workwrapped-leaderboard.jagritvats6.workers.dev",
+    "PUBLIC_ORIGIN": "https://wrapped.crossroom.dev",
     // Max cards one (hashed) IP may create per hour.
     "RATE_LIMIT_CARDS_PER_HOUR": "20"
   }

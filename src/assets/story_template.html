@@ -886,8 +886,11 @@
     const install = String(l.install_cmd || "").trim() || ("cargo install --git " + repo);
     // Demo decks never post to the real leaderboard (only with an explicit ?leaderboard= override).
     let lb = okUrl(l.leaderboard_url) && !DATA.is_demo ? String(l.leaderboard_url).trim() : "";
+    // The ?leaderboard= override is a dev aid: honored only for demo decks or a deck served from
+    // localhost, so a crafted link can't redirect a real report's posts to another host.
     const q = PARAMS.get("leaderboard");
-    if (q && okUrl(q)) lb = q.trim();
+    const devHost = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(String(location.hostname || ""));
+    if (q && okUrl(q) && (DATA.is_demo || devHost)) lb = q.trim();
     return {
       repo: repo,
       install: install,
@@ -1323,8 +1326,8 @@
     return esc(text).replace(/(\$?\d[\d,]*(?:\.\d+)?(?:%|\s?GB|\s?TB|[KMB](?![a-z]))?)/g, '<span class="hl">$1</span>');
   }
 
-  function fallbackTemplate() {
-    const v = hookVars();
+  function fallbackTemplate(vars) {
+    const v = vars || hookVars();
     const cands = [
       ["prompts", "rage_prompts", "I sent my coding agents {prompts} prompts this year. {rage_prompts} of them were pure rage."],
       ["commits", "agent_commit_pct", "{commits} commits this year. {agent_commit_pct} of them co-written with agents."],
@@ -1355,17 +1358,18 @@
     return { text: renderTemplate(tpl, vars), html: renderTemplate(tpl, vars, true), custom: false };
   }
 
-  // Leaderboard only accepts a custom hook whose numbers all come from hook_vars.
-  function isNumberOnlyTemplate(tpl, vars) {
-    let unknown = false;
-    const literal = String(tpl || "")
-      .replace(/\{\{|\}\}/g, "")
-      .replace(/\{([A-Za-z0-9_.-]+)\}/g, (m, n) => { if (!Object.prototype.hasOwnProperty.call(vars, n)) unknown = true; return " "; });
-    if (unknown) return false;
-    if (/[0-9@\\/<>{}]/.test(literal)) return false;
-    if (/https?|www\.|\.com|\.io|\.dev/i.test(literal)) return false;
-    return String(tpl).length <= 200;
+  // The hook that may leave the device: DATA.share.hook (Rust renders it from a built-in template,
+  // never from a custom/CLI hook), else a numbers-only client template. Never the localStorage
+  // custom hook, never fin().hook / fin().hook_template (those can carry user-typed text).
+  function safeHook() {
+    const s = String((DATA.share && DATA.share.hook) || "").trim();
+    if (s && !SENSITIVE_RE.test(s)) return { text: s, html: highlightNumbers(s), custom: false };
+    const vars = clientHookVars();
+    const tpl = fallbackTemplate(vars);
+    return { text: renderTemplate(tpl, vars), html: renderTemplate(tpl, vars, true), custom: false };
   }
+  // Hook for whatever is being rendered right now: share-safe => safe hook; otherwise the user's own.
+  function renderHook() { return state.privacy ? safeHook() : currentHook(); }
 
   function agentCommitPct() {
     const tot = num(a3().total_commits_in_year);
@@ -1531,7 +1535,19 @@
     return items.length ? { type: "stats", items: items } : null;
   }
   function pick(blocks, max) { return blocks.filter(Boolean).slice(0, max || 3); }
-  function roastBlock(text) { const t = String(text || "").trim(); return t ? { type: "roast", text: t } : null; }
+  // Act roast lines quote real commands, repos, sites and queries: never in share-safe renders.
+  function roastBlock(text) { const t = String(text || "").trim(); return t && !state.privacy ? { type: "roast", text: t } : null; }
+
+  // Share-safe allowlists: built-in agent tool names (MCP / custom tool names are user config) and
+  // canonical agent/bot names for commit signers.
+  const BUILTIN_TOOLS = new Set(["bash", "edit", "multiedit", "read", "write", "grep", "glob", "ls", "list", "webfetch", "websearch",
+    "task", "agent", "todowrite", "todoread", "notebookedit", "notebookread", "bashoutput", "killshell", "killbash", "exitplanmode",
+    "skill", "shell", "apply_patch", "patch", "update_plan", "exec_command", "write_stdin", "view_image", "web_search", "read_file",
+    "write_file", "edit_file", "list_dir", "list_directory", "search", "codebase_search", "file_search", "grep_search",
+    "run_terminal_cmd", "run_shell_command", "replace", "read_many_files", "google_web_search", "web_fetch", "save_memory",
+    "str_replace_editor", "str_replace_based_edit_tool", "view", "create", "fetch", "todo_write", "multi_edit"]);
+  function builtinTool(name) { return BUILTIN_TOOLS.has(String(name || "").trim().toLowerCase()); }
+  const KNOWN_SIGNER_RE = /^(claude( code)?|codex( cli)?|opencode|gemini( cli)?|antigravity|aider|cline|roo code|cursor|(github )?copilot|windsurf|amp|goose|continue|kiro|qwen code|crush|zed|devin( ai)?|jules|sweep|dependabot|renovate)$/i;
 
   // ---- ACT I ----
   function specLaptop() {
@@ -1541,7 +1557,7 @@
     const domains = arr(d.top_domains).filter((x) => x && x.name && num(x.count) > 0).slice(0, 4);
     const stats = statsBlock([
       !state.privacy && { n: d.work_hour_job_hunting_visits, l: "job-board visits, 9–5", tone: "accent" },
-      { n: d.work_hour_shopping_visits, l: "work-hour shopping tabs" },
+      !state.privacy && { n: d.work_hour_shopping_visits, l: "work-hour shopping tabs" },
       { n: d.late_night_visits, l: "late-night visits", tone: "danger" },
       state.privacy && { n: d.unique_domains, l: "different sites" }
     ], 3);
@@ -1641,7 +1657,7 @@
     const tokens = num(d.total_tokens_reported);
     if (spend < 1 && tokens <= 0) return null;
     const ratio = charRatio();
-    const tools = arr(d.top_tools).filter((t) => t && t.name && num(t.count) > 0).slice(0, 4);
+    const tools = arr(d.top_tools).filter((t) => t && t.name && num(t.count) > 0 && (!state.privacy || builtinTool(t.name))).slice(0, 4);
     return {
       eyebrow: "ACT II • THE BILL",
       title: "What your agents cost",
@@ -1720,7 +1736,7 @@
     const d = a3();
     const pct = agentCommitPct();
     if (!d.available || pct <= 0) return null;
-    const signers = arr(d.agent_commit_signers).filter((s) => s && s.name && num(s.count) > 0).slice(0, 4);
+    const signers = arr(d.agent_commit_signers).filter((s) => s && s.name && num(s.count) > 0 && (!state.privacy || KNOWN_SIGNER_RE.test(String(s.name).trim()))).slice(0, 4);
     return {
       eyebrow: "ACT III • CO-AUTHORS",
       title: "You and your agents, shipping",
@@ -1740,7 +1756,8 @@
     const d = a3();
     if (!d.available) return null;
     const samples = arr(d.commit_madness_samples).slice(0, 4).map((c, i) => "“" + maskValue(c, "commit", i) + "”");
-    const typos = arr(d.typo_hall_of_fame).filter((t) => t && t.name && num(t.count) > 0);
+    // Typos are commands the user typed: never in share-safe renders.
+    const typos = state.privacy ? [] : arr(d.typo_hall_of_fame).filter((t) => t && t.name && num(t.count) > 0);
     const typoSum = typos.reduce((s, t) => s + num(t.count), 0);
     return {
       eyebrow: "ACT III • COMMITS & SHELL",
@@ -1770,21 +1787,23 @@
     const d = a4();
     if (!d.available) return null;
     const streak = num(d.longest_uptime_streak_days);
-    const lid = String(d.latest_lid_close_time || "").trim();
+    // Share-safe: no exact timestamps, no machine fingerprint (CPU model, live uptime).
+    const lid = state.privacy ? "" : String(d.latest_lid_close_time || "").trim();
     const ram = num(d.total_ram_gb);
+    const cpu = state.privacy ? "" : String(d.cpu_brand || "").trim();
     return {
       eyebrow: "ACT IV • HARDWARE TELEMETRY",
       title: "Hardware torture report",
       sub: "Your laptop's silent cry for a single reboot.",
       blocks: pick([
-        streak >= 0.5 ? { type: "hero", center: true, label: "Longest uptime streak", value: streak.toFixed(1) + "d", caption: "without a reboot" + (num(d.current_uptime_hours) > 0 ? " • up " + num(d.current_uptime_hours).toFixed(0) + " hrs right now" : "") } : null,
+        streak >= 0.5 ? { type: "hero", center: true, label: "Longest uptime streak", value: streak.toFixed(1) + "d", caption: "without a reboot" + (!state.privacy && num(d.current_uptime_hours) > 0 ? " • up " + num(d.current_uptime_hours).toFixed(0) + " hrs right now" : "") } : null,
         statsBlock([
           { n: d.unexpected_reboots_or_crashes, l: "unexpected crashes", tone: "danger" },
           { n: d.low_battery_cliffhangers, l: "low-battery cliffhangers", tone: "accent" },
           { n: d.total_sleep_wake_cycles, l: "sleep / wake cycles" },
           lid && { text: lid, l: "latest lid close" }
         ], 4),
-        d.cpu_brand ? { type: "kv", label: "Surviving silicon", value: d.cpu_brand, mono: true, side: ram > 0 ? ram.toFixed(0) + " GB" : "", sideSub: ram > 0 ? "RAM" : "" } : null
+        cpu ? { type: "kv", label: "Surviving silicon", value: cpu, mono: true, side: ram > 0 ? ram.toFixed(0) + " GB" : "", sideSub: ram > 0 ? "RAM" : "" } : null
       ])
     };
   }
@@ -1794,14 +1813,15 @@
     if (!d.available) return null;
     const am = arr(d.repeated_search_amnesia).filter((q) => q && q.name && num(q.count) > 1).slice(0, 4);
     const hole = d.longest_rabbit_hole;
-    const meetingsOk = num(d.total_meetings) >= 10;
+    // Meetings are calendar data: hidden in share-safe renders (like the meetings beat).
+    const meetingsOk = !state.privacy && num(d.total_meetings) >= 10;
     return {
       eyebrow: "ACT IV • BRAIN & CALENDAR",
       title: meetingsOk ? "Search amnesia & meetings" : "Search amnesia",
       sub: "",
       blocks: pick([
         am.length >= 2 ? { type: "rows", label: "Searched again. And again.", right: "times", items: am.map((q, i) => ({ title: "“" + maskValue(q.name, "query", i) + "”", right: "×" + fmtNum(q.count) })) } : null,
-        hole && num(hole.consecutive_pages) >= 5 ? { type: "kv", label: "Longest rabbit hole", value: maskValue(hole.domain, "domain", 4), sub: hole.date_label || "", side: fmtNum(hole.consecutive_pages), sideSub: "PAGES DEEP", tone: "" } : null,
+        hole && num(hole.consecutive_pages) >= 5 ? { type: "kv", label: "Longest rabbit hole", value: maskValue(hole.domain, "domain", 4), sub: state.privacy ? "" : hole.date_label || "", side: fmtNum(hole.consecutive_pages), sideSub: "PAGES DEEP", tone: "" } : null,
         meetingsOk ? statsBlock([
           { n: d.total_meeting_hours, fmt: (v) => fmtNum(v) + "h", l: "in " + fmtNum(d.total_meetings) + " meetings", tone: "accent" },
           { n: d.back_to_back_marathons, l: "back-to-back marathons" },
@@ -1814,8 +1834,23 @@
 
   // ---- FINALE ----
   const JOBBY_RE = /job|hunt|interview|recruit|resume|shopping/i;
+  // Anything matching this never leaves the device (post payload) or appears in share-safe renders.
+  const SENSITIVE_RE = /job|hunt|shopping|meeting|calendar|interview/i;
+  // Receipt lines that describe sensitive browsing/calendar behaviour.
+  const UNSAFE_LINE_RE = /job|hunt|shopping|meeting|calendar|interview|recruit|resume|stealth|work-hour|work hour/i;
   function verdictBadges() {
-    return arr(fin().badges).filter((b) => b && b.title && !(state.privacy && JOBBY_RE.test(String(b.title) + " " + String(b.detail || "")))).slice(0, 4);
+    const list = arr(fin().badges).filter((b) => b && b.title);
+    if (!state.privacy) return list.slice(0, 4);
+    // Share-safe: drop sensitive badges, and strip quoted text (e.g. a search query) from details.
+    return list
+      .filter((b) => !JOBBY_RE.test(String(b.title) + " " + String(b.detail || "")) && !SENSITIVE_RE.test(String(b.title) + " " + String(b.detail || "")))
+      .map((b) => Object.assign({}, b, { detail: String(b.detail || "").replace(/"[^"]*"|“[^”]*”|`[^`]*`/g, "the same thing") }))
+      .slice(0, 4);
+  }
+  // The executive roast can quote sensitive facts: share-safe renders use the Rust-built safe variant
+  // (or nothing).
+  function verdictRoast() {
+    return String((state.privacy ? fin().executive_roast_safe : fin().executive_roast) || "").trim();
   }
 
   function archetypeEmoji() {
@@ -1831,7 +1866,8 @@
   }
 
   function getReceiptStats() {
-    const list = arr(fin().headline_stats).filter((s) => s && s.label && String(s.value || "").trim() && !/^0(\.0+)?\b/.test(String(s.value).trim()));
+    const list = arr(fin().headline_stats).filter((s) => s && s.label && String(s.value || "").trim() && !/^0(\.0+)?\b/.test(String(s.value).trim()))
+      .filter((s) => !state.privacy || !UNSAFE_LINE_RE.test(String(s.label) + " " + String(s.value)));
     if (list.length) {
       return list.slice(0, 8).map((x) => (normAct(x.act) === "act2" && String(x.value).indexOf("%") < 0 ? Object.assign({}, x, { value: approx(x.value) }) : x));
     }
@@ -1895,7 +1931,7 @@
         slides.push({ id: "drumroll", kind: "drumroll", theme: "finale", act: "finale" });
         slides.push({ id: "archetype", kind: "archetype", theme: "finale", act: "finale" });
       }
-      const hasVerdict = arr(fin().badges).length || String(fin().executive_roast || "").trim() || String(fin().compliment || "").trim();
+      const hasVerdict = verdictBadges().length || verdictRoast() || String(fin().compliment || "").trim();
       if (hasVerdict) slides.push({ id: "verdict", kind: "verdict", theme: "finale", act: "finale" });
       slides.push({ id: "receipt", kind: "receipt", theme: "finale", act: "finale" });
 
@@ -2003,7 +2039,7 @@
   const PENCIL_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>`;
 
   function coverHTML() {
-    const hook = currentHook();
+    const hook = renderHook();
     const soundOff = LS.get(KEY_SOUND) === "off";
     return `
       <div class="cover-top">
@@ -2095,7 +2131,7 @@
       <div class="slide-body">
         ${badges.length ? `<div class="badge-grid">${badges.map((b) => `
           <div class="award-badge"><div class="award-head"><span>${esc(b.icon || "★")}</span><span>${esc(b.title)}</span></div><div class="award-detail">${esc(b.detail || "")}</div></div>`).join("")}</div>` : ""}
-        ${f.executive_roast ? `<div class="card accent-border"><div class="card-label"><span>Executive roast</span><span>confidential</span></div><div style="font-size:12px;line-height:1.45;color:#fef3c7;">“${esc(f.executive_roast)}”</div></div>` : ""}
+        ${verdictRoast() ? `<div class="card accent-border"><div class="card-label"><span>Executive roast</span><span>confidential</span></div><div style="font-size:12px;line-height:1.45;color:#fef3c7;">“${esc(verdictRoast())}”</div></div>` : ""}
         ${f.compliment ? `<div class="compliment"><small>BUT HONESTLY</small>${esc(f.compliment)}</div>` : ""}
       </div>`;
   }
@@ -2734,7 +2770,7 @@
     ctx.fillStyle = g;
     ctx.fillText(String(YEAR), PAD + bw, y);
     y += 110;
-    const hook = currentHook();
+    const hook = renderHook();
     const endY = cvRichFit(ctx, richSegments(hook.html), PAD, y, INNER, 860, 116, 56, 8, "#ffffff", th.accent, C_DISPLAY, false);
     y = endY + 60;
     const f = fin();
@@ -2904,7 +2940,8 @@
         drawWrapped(c, b.detail || "", bx + 26, by + 84, half - 52, 32, 3);
       });
       if (badges.length) y += Math.ceil(badges.length / 2) * 214 + 16;
-      if (f.executive_roast) y = cvRoast(c, f.executive_roast, PAD, y, INNER, th.accent) + 30;
+      const roast = verdictRoast();
+      if (roast) y = cvRoast(c, roast, PAD, y, INNER, th.accent) + 30;
       if (f.compliment) {
         c.font = "800 36px " + C_SANS;
         const lines = wrapLines(c, f.compliment, INNER - 80, 5);
@@ -3093,7 +3130,7 @@
     ctx.fillStyle = th.accent;
     ctx.fillText(String(YEAR), PAD + bw, 56);
     const leftW = 720;
-    const hook = currentHook();
+    const hook = renderHook();
     const endY = cvRichFit(ctx, richSegments(hook.html), PAD, 126, leftW, 300, 64, 30, 5, "#ffffff", th.accent, C_DISPLAY, false);
     const f = fin();
     if (f.archetype_title) cvPills(ctx, [archetypeEmoji() + "  " + f.archetype_title], PAD, Math.min(endY + 26, 452), leftW, { fs: 22, color: "#fef3c7", fill: "rgba(251,191,36,0.14)", stroke: "rgba(251,191,36,0.5)", maxLines: 1 });
@@ -4480,15 +4517,16 @@
     s.addEventListener("pointerdown", (e) => e.stopPropagation());
   });
 
-  function shareCaption(skipCustom) {
-    const hook = currentHook(skipCustom);
-    const orig = String(fin().hook || "").trim();
+  // Every caption that can leave the device (Copy caption, social intents, native share) is the
+  // safe one: Rust's built-in-template caption, else a numbers-only client caption. A custom hook
+  // never goes into a caption.
+  function shareCaption() {
+    const arch = String(fin().archetype_title || "").trim();
     let cap = String(fin().share_caption || "").trim();
-    if (cap) {
-      if (hook.custom) cap = orig && cap.indexOf(orig) >= 0 ? cap.replace(orig, hook.text) : hook.text + "\n\n" + cap;
-    } else {
-      const arch = String(fin().archetype_title || "").trim();
-      cap = hook.text + "\n\n" + (arch ? "My " + YEAR + " dev year, wrapped 100% locally: " + archetypeEmoji() + " " + arch + "." : "My " + YEAR + " dev year, wrapped 100% locally.") + "\nNothing left my laptop.";
+    // Archetype titles are fixed labels (one says "Meeting"): ignore them when checking the rest.
+    const probe = arch ? cap.split(arch).join("") : cap;
+    if (!cap || SENSITIVE_RE.test(probe)) {
+      cap = safeHook().text + "\n\n" + (arch ? "My " + YEAR + " dev year, wrapped 100% locally: " + archetypeEmoji() + " " + arch + "." : "My " + YEAR + " dev year, wrapped 100% locally.") + "\nNothing left my laptop.";
     }
     if (cap.indexOf(LINKS.install) < 0 && cap.indexOf(LINKS.repo) < 0 && cap.indexOf(LINKS.short) < 0) {
       cap += "\n\nWrap yours: " + LINKS.install;
@@ -4547,13 +4585,9 @@
   function isTouch() { return !!(window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches); }
   function canPost() { return !!LINKS.leaderboard; }
 
-  // Caption for social posts: the "Copy caption" text, except that a custom hook only goes out when
-  // every number in it comes from a {chip} (the leaderboard rule) and it isn't sensitive.
+  // Caption for social posts: the safe "Copy caption" text with a single link.
   function socialCaption() {
-    const custom = customTemplate().trim();
-    const vars = hookVars();
-    const okCustom = !!custom && isNumberOnlyTemplate(custom, vars) && !SENSITIVE_RE.test(renderTemplate(custom, vars));
-    return INTENTS.socialText(shareCaption(!okCustom), LINKS.repo, LINKS.install);
+    return INTENTS.socialText(shareCaption(), LINKS.repo, LINKS.install);
   }
 
   // Synchronous copy (keeps the click's user activation for the window.open that follows).
@@ -4647,7 +4681,6 @@
       </div>
       <div class="row-btns"><button type="button" class="btn" data-act="back">&larr; Back</button><button type="button" class="btn" data-act="igsave">Save image again</button></div>`;
   }
-  const SENSITIVE_RE = /job|hunt|shopping|meeting|calendar|interview/i;
   function clientShare() {
     const d2 = a2(), d3 = a3(), d4 = a4(), d1 = a1();
     const metrics = [];
@@ -4675,7 +4708,7 @@
       archetype_mix: mixRows().map((x) => ({ title: String(x.title), emoji: String(x.emoji || ""), pct: num(x.pct) })),
       chaos_score: clamp(Math.round(num(fin().chaos_score)), 0, 100),
       caffeine_index: clamp(Math.round(num(fin().caffeine_index)), 0, 100),
-      hook: withPrivacy(true, () => renderTemplate(fallbackTemplate(), clientHookVars())),
+      hook: safeHook().text,
       metrics: metrics,
       tiers: tierList().map((t) => ({ metric: String(t.metric || ""), tier: String(t.tier), emoji: String(t.emoji || "") })),
       badges: arr(fin().badges).map((b) => String((b && b.title) || "")).filter(Boolean).slice(0, 8),
@@ -4683,20 +4716,16 @@
     };
   }
 
-  // The ONLY payload that ever leaves the machine (and only on explicit Post).
+  // The ONLY payload that ever leaves the machine (and only on explicit Post): exactly DATA.share
+  // (built by Rust from numbers, fixed labels and built-in templates) minus anything sensitive.
+  // No client additions: a custom hook never goes out.
   function sharePayload() {
     const s = DATA.share && num(DATA.share.schema) > 0 ? JSON.parse(JSON.stringify(DATA.share)) : clientShare();
-    s.metrics = arr(s.metrics).filter((m) => m && !SENSITIVE_RE.test(String(m.key || "") + " " + String(m.label || "")));
+    s.metrics = arr(s.metrics).filter((m) => m && !SENSITIVE_RE.test(String(m.key || "") + " " + String(m.label || "") + " " + String(m.display || "")));
     s.tiers = arr(s.tiers).filter((t) => t && !SENSITIVE_RE.test(String(t.metric || "") + " " + String(t.tier || "")));
     const sensitiveTitles = arr(fin().badges).filter((b) => b && SENSITIVE_RE.test(String(b.title || "") + " " + String(b.detail || ""))).map((b) => String(b.title));
     s.badges = arr(s.badges).filter((b) => !SENSITIVE_RE.test(String(b)) && sensitiveTitles.indexOf(String(b)) < 0);
-    const custom = customTemplate().trim();
-    const vars = hookVars();
-    if (custom && isNumberOnlyTemplate(custom, vars)) {
-      const rendered = renderTemplate(custom, vars).trim();
-      if (rendered && !SENSITIVE_RE.test(rendered)) s.hook = rendered.slice(0, 200);
-    }
-    if (SENSITIVE_RE.test(String(s.hook || ""))) s.hook = withPrivacy(true, () => renderTemplate(fallbackTemplate(), clientHookVars()));
+    if (SENSITIVE_RE.test(String(s.hook || ""))) s.hook = "";
     return s;
   }
 
@@ -4879,9 +4908,7 @@
     const update = () => {
       $("hookPreview").innerHTML = renderTemplate(ta.value, vars, true) || "&nbsp;";
       $("hookLen").textContent = ta.value.length + " / 240";
-      $("hookNote").textContent = LINKS.leaderboard
-        ? (isNumberOnlyTemplate(ta.value, vars) ? "Numbers come only from your chips, so this hook can go on the leaderboard too." : "Leaderboard posts keep the auto hook unless every number comes from a {chip}.")
-        : "This hook goes on your cover, every export and the caption.";
+      $("hookNote").textContent = "Your hook stays on this device: it's on your cover here, but share-safe images, captions and leaderboard posts always use the auto hook. Turn share-safe off to put it on exported images.";
     };
     ta.addEventListener("input", update);
     $("hookSheet").querySelectorAll(".var-chip").forEach((b) => b.addEventListener("click", () => {
@@ -4896,7 +4923,7 @@
       if (!v || v === baseTemplate()) LS.del(KEY_HOOK); else LS.set(KEY_HOOK, v);
       closeSheets();
       if (slides[state.slide].kind === "cover") renderCurrent();
-      showToast("Hook saved. It's on your cover, exports and caption.");
+      showToast("Hook saved on this device. Shared images and captions keep the auto hook while share-safe is on.");
     });
     $("hookSheet").querySelector('[data-hook="reset"]').addEventListener("click", () => {
       LS.del(KEY_HOOK);

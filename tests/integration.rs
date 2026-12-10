@@ -393,6 +393,66 @@ fn hook_template_reaches_finale_for_scan_and_demo() {
 }
 
 #[test]
+fn user_hook_text_never_reaches_share_payload_or_caption() {
+    let evil = "my boss Jane Doe at ACME is {archetype}, see /home/jagri/acme-payroll";
+    let needles = ["boss", "Jane", "ACME", "acme-payroll", "/home/jagri"];
+    let check = |share: &serde_json::Value, caption: &str, ctx: &str| {
+        let share = share.to_string();
+        for n in needles {
+            assert!(!share.contains(n), "{ctx}: share leaked {n:?}: {share}");
+            assert!(
+                !caption.contains(n),
+                "{ctx}: caption leaked {n:?}: {caption}"
+            );
+        }
+    };
+
+    // Library scan path.
+    let root = tempdir().unwrap();
+    let home = fake_home(root.path());
+    let config = ScanConfig {
+        hook_template: Some(evil.to_string()),
+        ..fake_home_config(&home)
+    };
+    let report = collect_wrapped_report(&config);
+    assert!(
+        report.finale.hook.contains("Jane Doe"),
+        "local hook keeps it"
+    );
+    check(
+        &serde_json::to_value(&report.share).unwrap(),
+        &report.finale.share_caption,
+        "scan",
+    );
+
+    // Binary: --hook flag and WORKWRAPPED_HOOK env.
+    for (args, env) in [
+        (vec!["demo", "--json", "--hook", evil], None),
+        (vec!["demo", "--json"], Some(evil)),
+    ] {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_workwrapped"));
+        cmd.args(&args).env("WORKWRAPPED_NO_OPEN", "1");
+        match env {
+            Some(v) => cmd.env("WORKWRAPPED_HOOK", v),
+            None => cmd.env_remove("WORKWRAPPED_HOOK"),
+        };
+        let out = cmd.output().expect("run workwrapped demo");
+        assert!(out.status.success());
+        let json: serde_json::Value = serde_json::from_slice(&out.stdout).expect("demo json");
+        assert!(json["finale"]["hook"]
+            .as_str()
+            .unwrap()
+            .contains("Jane Doe"));
+        check(
+            &json["share"],
+            json["finale"]["share_caption"].as_str().unwrap(),
+            &format!("{args:?}"),
+        );
+        assert!(json["finale"]["executive_roast_safe"].is_string());
+    }
+}
+
+#[test]
 fn zero_flag_binary_writes_deck_into_cwd_quickly() {
     let root = tempdir().unwrap();
     let home = fake_home(root.path());
