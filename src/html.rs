@@ -205,6 +205,41 @@ mod tests {
     }
 
     #[test]
+    fn post_panel_offers_github_anonymous_and_unlisted() {
+        // After a post (explicit or one-tap): GitHub (primary), anonymous (secondary), keep
+        // unlisted (tertiary text link); once anonymous: undo + the GitHub upgrade.
+        let panel = js_fn_body("postPanel");
+        let gh = panel
+            .find("\"btn go\", \"Post publicly with GitHub &rarr;\"")
+            .expect("primary GitHub button");
+        let anon = panel
+            .find(">${busy ? \"Posting&hellip;\" : \"Post anonymously\"}</button>")
+            .expect("secondary anonymous button");
+        let keep = panel
+            .find("<button type=\"button\" class=\"quiet-link post-keep\" data-act=\"keep\">Keep unlisted</button>")
+            .expect("tertiary keep-unlisted text link");
+        assert!(gh < anon && anon < keep, "order: GitHub, anonymous, keep unlisted");
+        assert!(panel.contains("data-act=\"listanon\""));
+        assert!(panel.contains("On the board anonymously"));
+        assert!(panel.contains("data-act=\"unlistanon\""));
+        assert!(panel.contains(">${busy ? \"undoing&hellip;\" : \"undo\"}</button>"));
+        assert!(
+            panel.contains(r#"ghLink("btn go post-attach", "Attach your GitHub account"#),
+            "attaching GitHub stays on offer as a real button once anonymous"
+        );
+
+        // The anonymous listing only sends the stored delete token, to /list or /unlist.
+        let list = js_fn_body("setAnonListing");
+        assert!(list.contains("(on ? \"/list\" : \"/unlist\")"));
+        assert!(list.contains("body: JSON.stringify({ delete_token: String(rec.delete_token) })"));
+        assert!(list.contains("credentials: \"omit\""));
+        assert!(!list.contains("sharePayload") && !list.contains("exportSafe"));
+        // Older leaderboards (no /list route) get a friendly toast.
+        assert!(list.contains("Anonymous posting isn't available on this leaderboard"));
+        assert!(list.contains("msg !== \"not found or bad token\""));
+    }
+
+    #[test]
     fn receipt_rows_never_clip_the_value() {
         // label (shrinks, ellipsizes) · leader (flexes) · value (never shrinks).
         assert!(STORY_TEMPLATE.contains(".receipt-line-v { font-weight: 900; color: #111827; flex: none; white-space: nowrap; }"));

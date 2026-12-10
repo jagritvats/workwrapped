@@ -20,7 +20,7 @@ export const OG_HEIGHT = 630;
 
 /**
  * The six archetypes: mirror of ARCHETYPES (title, emoji) in src/model.rs, compared by a unit test. The emoji is always this canonical one: the client's is ignored.
- * `short` is for the distribution strip; `color` paints the mix bars.
+ * `short` is for the "Who's who" block on the home page; `color` paints the bars.
  */
 export const ARCHETYPES = [
   { title: "The 2 AM Vibe-Architect", short: "2 AM Vibe-Architects", emoji: "🌙", color: "#8b5cf6" },

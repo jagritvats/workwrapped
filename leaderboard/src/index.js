@@ -5,14 +5,14 @@ import { CLAIM_COOKIE, CLAIM_TTL, checkCsrf, createPendingClaim, readPendingClai
 import { CATEGORIES, MAX_BODY_BYTES, MAX_YEAR, MIN_YEAR } from "./config.js";
 import { appSecret, hmacHex, randomId, randomToken, safeEqual, sha256Hex, sign, unsign } from "./crypto.js";
 import {
-  claimCard, deleteCard, getCard, getImage, hitRateLimit, insertCard, leaderboard, listedCardOf, purgeUnclaimed,
-  reserveQuota, unlistCard,
+  claimCard, deleteCard, getCard, getImage, hitRateLimit, insertCard, leaderboard, listCardAnon, listedCardOf,
+  purgeUnclaimed, reserveQuota, stats, unlistCard,
 } from "./db.js";
 import { authorizeUrl, fetchGithubUser, oauthConfigured, parseGithubUser } from "./github.js";
 import { htmlHeaders, newNonce } from "./html.js";
 import {
-  DEFAULT_CARDS_PER_HOUR, DEFAULT_GLOBAL_CARDS_PER_DAY, DEFAULT_GLOBAL_OG_BYTES_PER_DAY, UNCLAIMED_TTL_DAYS, intVar,
-  rateSubject, utcDay,
+  DEFAULT_ANON_LISTS_PER_DAY, DEFAULT_CARDS_PER_HOUR, DEFAULT_GLOBAL_CARDS_PER_DAY, DEFAULT_GLOBAL_OG_BYTES_PER_DAY,
+  LIST_WRITES_PER_HOUR, UNCLAIMED_TTL_DAYS, intVar, rateSubject, utcDay,
 } from "./limits.js";
 import { cardPage, confirmClaimPage, homePage, messagePage } from "./pages.js";
 import { decodeOgPng } from "./png.js";
@@ -47,7 +47,7 @@ export default {
     return withHsts(res);
   },
 
-  /** Daily cron (wrangler.jsonc triggers): drop unclaimed cards past their TTL. */
+  /** Daily cron (wrangler.jsonc triggers): drop unclaimed, unlisted cards past their TTL. */
   /** @param {ScheduledController} _controller @param {Env} env @param {ExecutionContext} ctx */
   async scheduled(_controller, env, ctx) {
     const cutoff = Math.floor(Date.now() / 1000) - UNCLAIMED_TTL_DAYS * 86400;
@@ -80,9 +80,11 @@ async function route(req, env, ctx) {
   if (path.startsWith("/api/") && method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
 
   if (path === "/api/cards" && method === "POST") return createCard(req, env, url);
+  if ((m = path.match(/^\/api\/cards\/([^/]+)\/list$/)) && method === "POST") return listAnon(req, env, m[1]);
   if ((m = path.match(/^\/api\/cards\/([^/]+)\/unlist$/)) && method === "POST") return unlist(req, env, m[1]);
   if ((m = path.match(/^\/api\/cards\/([^/]+)$/)) && method === "DELETE") return remove(req, env, m[1]);
   if (path === "/api/leaderboard" && method === "GET") return apiLeaderboard(env, url);
+  if (path === "/api/stats" && method === "GET") return apiStats(env, url);
 
   if (method === "GET" || method === "HEAD") {
     if (path === "/") return home(env, url);
@@ -159,8 +161,52 @@ async function createCard(req, env, url) {
   );
 }
 
-/** @param {Request} req @param {Env} env @param {string} id */
-async function unlist(req, env, id) {
+/**
+ * Per-network limit on list/unlist calls. Returns a 429 response when over, else null.
+ * @param {Request} req @param {Env} env
+ */
+async function listWriteLimit(req, env) {
+  const subject = rateSubject(req.headers.get("cf-connecting-ip"));
+  const window = Math.floor(Date.now() / 3_600_000);
+  const key = await hmacHex(appSecret(env), `rl|listw|${subject}|${window}`);
+  if (await hitRateLimit(env, key, LIST_WRITES_PER_HOUR, 3600)) return null;
+  return json({ error: "rate limited: too many board changes from this network, try again later" }, 429, { "retry-after": "3600" });
+}
+
+/**
+ * POST /api/cards/:id/list: put the card on its year's board anonymously (delete token).
+ * Idempotent; a card claimed with GitHub stays claimed (claim wins).
+ * @param {Request} req @param {Env} env @param {string} id
+ */
+async function listAnon(req, env, id) {
+  const limited = await listWriteLimit(req, env);
+  if (limited) return limited;
+  const row = await authorizeDelete(req, env, id);
+  if (row instanceof Response) return row;
+  const base = { ok: true, id, year: row.year };
+  if (row.gh_id) {
+    if (row.listed) return json({ ...base, listed: "github", verified: true });
+    return json({ error: "This card is claimed with GitHub. Claim it again to put it back on the board." }, 409);
+  }
+  if (row.listed_anon) return json({ ...base, listed: "anonymous", verified: false });
+
+  // New listing: per-network daily cap (HMAC'd network, UTC day).
+  const { day, secondsLeft } = utcDay();
+  const subject = rateSubject(req.headers.get("cf-connecting-ip"));
+  const key = await hmacHex(appSecret(env), `rl|anon|${subject}|${day}`);
+  if (!(await hitRateLimit(env, key, intVar(env.ANON_LISTS_PER_DAY, DEFAULT_ANON_LISTS_PER_DAY), secondsLeft + 3600)))
+    return json({ error: "Too many anonymous board posts from this network today. Try again tomorrow." }, 429, { "retry-after": String(secondsLeft) });
+
+  await listCardAnon(env, id);
+  const after = await getCard(env, id);
+  if (after?.listed) return json({ ...base, listed: "github", verified: true }); // claimed meanwhile
+  return json({ ...base, listed: after?.listed_anon ? "anonymous" : false, verified: false });
+}
+
+/** POST /api/cards/:id/unlist: off the board (GitHub or anonymous); the link keeps working. */
+async function unlist(/** @type {Request} */ req, /** @type {Env} */ env, /** @type {string} */ id) {
+  const limited = await listWriteLimit(req, env);
+  if (limited) return limited;
   const row = await authorizeDelete(req, env, id);
   if (row instanceof Response) return row;
   await unlistCard(env, id);
@@ -195,12 +241,19 @@ async function authorizeDelete(/** @type {Request} */ req, /** @type {Env} */ en
   return row;
 }
 
+/** `?verified=1` -> GitHub-verified entries only. @param {URL} url */
+function verifiedOnly(url) {
+  return url.searchParams.get("verified") === "1";
+}
+
 /** @param {Env} env @param {URL} url */
 async function apiLeaderboard(env, url) {
   const year = parseYear(url.searchParams.get("year"));
-  const { boards, dist } = await leaderboard(env, year);
+  const verified = verifiedOnly(url);
+  const { boards, dist } = await leaderboard(env, year, { verifiedOnly: verified });
   const out = {
     year,
+    verified_only: verified,
     archetypes: dist,
     categories: CATEGORIES.map((c) => ({
       id: c.id,
@@ -209,12 +262,24 @@ async function apiLeaderboard(env, url) {
         card: r.id,
         login: r.gh_login,
         avatar: r.gh_avatar,
+        verified: r.verified,
         archetype: r.archetype_title,
         value: r.v,
       })),
     })),
   };
   return json(out, 200, { "cache-control": "public, max-age=30" });
+}
+
+/** GET /api/stats?year=: global counters (all cards ever wrapped, incl. unlisted/expired). */
+async function apiStats(/** @type {Env} */ env, /** @type {URL} */ url) {
+  const year = parseYear(url.searchParams.get("year"));
+  const s = await stats(env, year);
+  return json(
+    { ...s, archetypes: s.archetypes.map(({ title, emoji, n, pct }) => ({ title, emoji, n, pct })) },
+    200,
+    { "cache-control": "public, max-age=60" }
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -224,9 +289,10 @@ async function apiLeaderboard(env, url) {
 /** @param {Env} env @param {URL} url */
 async function home(env, url) {
   const year = parseYear(url.searchParams.get("year"));
-  const { boards, dist, years } = await leaderboard(env, year);
+  const verified = verifiedOnly(url);
+  const { boards, dist, years, stats: counts } = await leaderboard(env, year, { verifiedOnly: verified });
   const nonce = newNonce();
-  const body = homePage({ year, years, boards, dist, origin: publicOrigin(env, url), nonce });
+  const body = homePage({ year, years, boards, dist, stats: counts, verifiedOnly: verified, origin: publicOrigin(env, url), nonce });
   return new Response(body, { headers: htmlHeaders(nonce, { "cache-control": "public, max-age=30" }) });
 }
 

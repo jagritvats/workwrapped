@@ -401,6 +401,45 @@ try {
     noBad("legacy /api/leaderboard", await (await fetch(`${base}/api/leaderboard?year=2024`)).text());
   });
 
+  await check("anonymous listing: /list + /unlist with the delete token, board + verified filter, counters", async () => {
+    const stats0 = await (await fetch(`${base}/api/stats?year=2022`)).json();
+    assert.equal(stats0.cards_total, 0);
+    const r0 = await post("/api/cards", { card: { ...sample, year: 2022, chaos_score: 66 } });
+    const D = await r0.json();
+    assert.equal(r0.status, 201, JSON.stringify(D));
+    const s1 = await (await fetch(`${base}/api/stats?year=2022`)).json();
+    assert.equal(s1.cards_total, 1);
+    assert.equal(s1.on_board, 0);
+    assert.equal((await post(`/api/cards/${D.id}/list`, { delete_token: "z".repeat(43) })).status, 404, "bad token");
+    let r = await post(`/api/cards/${D.id}/list`, { delete_token: D.delete_token });
+    assert.equal(r.status, 200);
+    assert.equal((await r.json()).listed, "anonymous");
+    assert.equal((await post(`/api/cards/${D.id}/list`, { delete_token: D.delete_token })).status, 200, "idempotent");
+    const s2 = await (await fetch(`${base}/api/stats?year=2022`)).json();
+    assert.deepEqual([s2.on_board, s2.listed_anon, s2.listed_github], [1, 1, 0]);
+    let j = await (await fetch(`${base}/api/leaderboard?year=2022`)).json();
+    const e = j.categories.find((c) => c.id === "chaos").entries;
+    assert.deepEqual(e, [{ card: D.id, login: null, avatar: null, verified: false, archetype: sample.archetype_title, value: 66 }]);
+    j = await (await fetch(`${base}/api/leaderboard?year=2022&verified=1`)).json();
+    assert.ok(j.categories.every((c) => c.entries.length === 0), "verified-only hides it");
+    const home = await text("/?year=2022");
+    assert.ok(home.t.includes(`/c/${D.id}`) && home.t.includes("<span>Anonymous</span>"));
+    assert.ok(home.t.includes("<b>1</b> dev wrapped in 2022") && home.t.includes("Who&rsquo;s who"));
+    assert.ok(!(await text("/?year=2022&verified=1")).t.includes(`/c/${D.id}`));
+    const card = await text(`/c/${D.id}`);
+    assert.ok(card.t.includes("On the 2022 board anonymously"));
+    r = await post(`/api/cards/${D.id}/unlist`, { delete_token: D.delete_token });
+    assert.equal(r.status, 200);
+    assert.ok(!(await text("/?year=2022")).t.includes(`/c/${D.id}`));
+    const s3 = await (await fetch(`${base}/api/stats?year=2022`)).json();
+    assert.deepEqual([s3.cards_total, s3.on_board], [1, 0], "unlist keeps the card counted");
+    const del = await fetch(`${base}/api/cards/${D.id}`, { method: "DELETE", headers: { authorization: `Bearer ${D.delete_token}` } });
+    assert.equal(del.status, 200);
+    const s4 = await (await fetch(`${base}/api/stats?year=2022`)).json();
+    assert.deepEqual([s4.cards_total, s4.on_board], [0, 0], "owner delete takes it back out");
+    assert.equal(s4.archetypes.find((a) => a.title === sample.archetype_title).n, 0);
+  });
+
   await check("per-IP rate limit kicks in (429)", async () => {
     let last = 0;
     for (let i = 0; i < 15 && last !== 429; i++) last = (await post("/api/cards", { card: sample })).status;

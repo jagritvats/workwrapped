@@ -1,7 +1,7 @@
 // @ts-check
 // Server-rendered pages. Every dynamic value goes through html`` (auto-escaped).
 
-import { ARCHETYPE_BY_TITLE, ARCHETYPES, BADGE_BY_TITLE, CATEGORIES, GITHUB_AVATAR_PREFIX, PROJECT } from "./config.js";
+import { ARCHETYPE_BY_TITLE, BADGE_BY_TITLE, CATEGORIES, GITHUB_AVATAR_PREFIX, PROJECT } from "./config.js";
 import { ctaBlock, html, page, raw, topbar } from "./html.js";
 import { UNCLAIMED_TTL_DAYS } from "./limits.js";
 import { ICONS, buildIntent, cardCaption } from "./share.js";
@@ -9,6 +9,9 @@ import { ICONS, buildIntent, cardCaption } from "./share.js";
 /** @typedef {import("./validate.js").Card} Card */
 /** @typedef {import("./db.js").CardRow} CardRow */
 /** @typedef {import("./db.js").BoardRow} BoardRow */
+/** @typedef {import("./db.js").Stats} Stats */
+
+const VERIFIED_BADGE = html`<span class="vb" title="Verified with GitHub" aria-label="verified with GitHub">✓</span>`;
 
 /** @param {string | null | undefined} url */
 export function avatarSrc(url, size = 96) {
@@ -37,6 +40,7 @@ export function cardPage({ row, card, origin, nonce, justClaimed }) {
   const title = `${card.archetype_emoji} ${card.archetype_title} · ${PROJECT.name} ${card.year}`;
   const desc = cardDescription(card);
   const claimed = !!(row.gh_login && row.gh_id);
+  const anonListed = !claimed && !!row.listed_anon;
   const avatar = avatarSrc(row.gh_avatar, 64);
 
   const head = html`<meta name="description" content="${desc}">
@@ -84,8 +88,10 @@ ${claimed && row.listed ? "" : raw('<meta name="robots" content="noindex">')}
       ${card.hook ? html`<p class="r-hook">${card.hook}</p>` : ""}
       ${
         claimed
-          ? html`<a class="r-owner" href="https://github.com/${row.gh_login}" rel="noopener">${avatar ? html`<img src="${avatar}" alt="" width="26" height="26">` : ""}@${row.gh_login}</a>`
-          : ""
+          ? html`<a class="r-owner" href="https://github.com/${row.gh_login}" rel="noopener">${avatar ? html`<img src="${avatar}" alt="" width="26" height="26">` : ""}@${row.gh_login}${row.listed ? VERIFIED_BADGE : ""}</a>`
+          : anonListed
+            ? html`<a class="r-owner r-anon" href="/?year=${card.year}"><span class="r-anon-g" aria-hidden="true">${card.archetype_emoji}</span>On the ${card.year} board anonymously</a>`
+            : ""
       }
     </header>
     <div class="r-big">
@@ -103,7 +109,13 @@ ${claimed && row.listed ? "" : raw('<meta name="robots" content="noindex">')}
     </footer>
   </article>
   ${shareRow({ url, caption: cardCaption(card), ogPath: `/c/${row.id}/og.png`, fileName: `workwrapped-${card.year}-${row.id}.png` })}
-  ${claimed ? "" : html`<p class="soc-sub">Cards not claimed with GitHub are removed ${UNCLAIMED_TTL_DAYS} days after they're shared.</p>`}
+  ${
+    anonListed
+      ? html`<p class="soc-sub upgrade">Yours? <b>Claim with GitHub</b> from your deck (Share &rarr; Post publicly with GitHub) to swap &ldquo;Anonymous&rdquo; for your @handle and a ${VERIFIED_BADGE} badge.</p>`
+      : claimed
+        ? ""
+        : html`<p class="soc-sub">Cards not claimed with GitHub or put on the board are removed ${UNCLAIMED_TTL_DAYS} days after they're shared.</p>`
+  }
   ${ctaBlock()}
 </main>`;
 
@@ -147,15 +159,51 @@ function fmtPct(v) {
   return `${Math.round(v)}%`;
 }
 
+/** @param {number} n */
+const fmtInt = (n) => Math.round(n).toLocaleString("en-US");
+
 /**
- * @param {{ year: number, years: number[], boards: Record<string, BoardRow[]>,
- *   dist: { title: string, n: number }[], origin: string, nonce: string }} p
+ * "12,345 devs wrapped in 2026 · 1,234 on the board" from the global counters.
+ * @param {Stats} st @param {number} year
  */
-export function homePage({ year, years, boards, dist, origin, nonce }) {
-  const total = dist.reduce((n, d) => n + d.n, 0);
+function statLine(st, year) {
+  if (!st.cards_total) return html``;
+  return html`<p class="statline"><span><b>${fmtInt(st.cards_total)}</b> dev${st.cards_total === 1 ? "" : "s"} wrapped in ${year}</span><span class="sep" aria-hidden="true">&middot;</span><span><b>${fmtInt(st.on_board)}</b> on the board${
+    st.listed_github ? html` <span class="dim">(${fmtInt(st.listed_github)} verified${VERIFIED_BADGE})</span>` : ""
+  }</span></p>`;
+}
+
+/**
+ * "Who's who": archetype split across every card wrapped this year (listed or not), from the
+ * counters. Sits below the board so it never pushes the board down.
+ * @param {Stats} st @param {number} year
+ */
+function whosWho(st, year) {
+  if (!st.cards_total) return html``;
+  const rows = st.archetypes.filter((a) => a.n > 0).sort((a, b) => b.n - a.n);
+  if (!rows.length) return html``;
+  return html`<section class="whos" aria-labelledby="whos-h">
+  <div class="whos-head"><h2 id="whos-h">Who&rsquo;s who</h2><span>all ${fmtInt(st.cards_total)} ${year} card${st.cards_total === 1 ? "" : "s"}, on the board or not</span></div>
+  <ul class="whos-list">${rows.map(
+    (a) => html`<li><span class="t"><span aria-hidden="true">${a.emoji}</span> ${a.short}</span><b>${fmtPct(a.pct)}</b><span class="bar" aria-hidden="true"><i style="width:${Math.max(1.5, a.pct).toFixed(1)}%;background:${a.color}"></i></span></li>`
+  )}</ul>
+</section>`;
+}
+
+/** Zero counters (pages rendered without stats, e.g. in tests). @param {number} year @returns {Stats} */
+function emptyStats(year) {
+  return { year, cards_total: 0, on_board: 0, listed_github: 0, listed_anon: 0, archetypes: [] };
+}
+
+/**
+ * @param {{ year: number, years: number[], boards: Record<string, BoardRow[]>, stats?: Stats,
+ *   verifiedOnly?: boolean, origin: string, nonce: string }} p
+ */
+export function homePage({ year, years, boards, stats, verifiedOnly = false, origin, nonce }) {
+  const st = stats ?? emptyStats(year);
   const yearOpts = [...new Set([year, new Date().getUTCFullYear(), ...years])].sort((a, b) => b - a);
   const title = `${PROJECT.name} ${year} Leaderboard`;
-  const desc = `Who had the most chaotic ${year}? Rage prompts, token spend, abandoned side projects, uptime streaks. Claimed ${PROJECT.name} cards only.`;
+  const desc = `Who had the most chaotic ${year}? Rage prompts, token spend, abandoned side projects, uptime streaks. ${PROJECT.name} cards, posted anonymously or verified with GitHub.`;
 
   const head = html`<meta name="description" content="${desc}">
 <link rel="canonical" href="${origin}/?year=${year}">
@@ -172,26 +220,15 @@ export function homePage({ year, years, boards, dist, origin, nonce }) {
   const yearForm = html`<form class="yearform" method="get" action="/">
   <label for="year">Year</label>
   <select id="year" name="year">${yearOpts.map((y) => html`<option value="${y}"${y === year ? raw(" selected") : ""}>${y}</option>`)}</select>
+  ${verifiedOnly ? raw('<input type="hidden" name="verified" value="1">') : ""}
   <noscript><button class="noscript-go" type="submit">Go</button></noscript>
 </form>`;
 
-  let strip = html``;
-  if (total > 0) {
-    const top = dist[0];
-    const ta = ARCHETYPE_BY_TITLE.get(top.title);
-    const pct = Math.round((top.n / total) * 100);
-    const ordered = ARCHETYPES.map((a) => ({ a, n: dist.find((d) => d.title === a.title)?.n ?? 0 })).filter((x) => x.n > 0);
-    strip = html`<section class="strip" aria-labelledby="strip-h">
-  <p class="kicker">The ${year} census &middot; ${total.toLocaleString("en-US")} dev${total === 1 ? "" : "s"}</p>
-  <h2 id="strip-h" class="strip-h"><b>${pct}%</b> of devs are ${ta?.short ?? ""} <span aria-hidden="true">${ta?.emoji ?? ""}</span></h2>
-  <div class="stack" role="img" aria-label="${ordered.map((x) => `${x.a.short}: ${Math.round((x.n / total) * 100)}%`).join(", ")}">
-    ${ordered.map((x) => html`<span style="width:${((x.n / total) * 100).toFixed(2)}%;background:${x.a.color}" title="${x.a.short}"></span>`)}
-  </div>
-  <ul class="legend">${ordered.map(
-    (x) => html`<li><i style="background:${x.a.color}"></i>${x.a.emoji} ${x.a.short} <b>${Math.round((x.n / total) * 100)}%</b></li>`
-  )}</ul>
-</section>`;
-  }
+  // Plain links: the filter works without JS (the client script carries the tab #hash along).
+  const filter = html`<nav class="vfilter" aria-label="Which entries">
+  <a href="/?year=${year}" data-keep-hash${verifiedOnly ? "" : raw(' aria-current="page"')}>All</a>
+  <a href="/?year=${year}&amp;verified=1" data-keep-hash${verifiedOnly ? raw(' aria-current="page"') : ""}>${VERIFIED_BADGE} Verified only</a>
+</nav>`;
 
   const tabs = html`<div class="tabs" role="tablist" aria-label="Leaderboard category">${CATEGORIES.map(
     (c, i) =>
@@ -204,15 +241,21 @@ export function homePage({ year, years, boards, dist, origin, nonce }) {
     const list = rows.length
       ? html`<ol class="board">${rows.map((r, idx) => {
           const a = ARCHETYPE_BY_TITLE.get(r.archetype_title);
-          const av = avatarSrc(r.gh_avatar, 88);
-          return html`<li><a class="row${idx < 3 ? ` top${idx + 1}` : ""}" href="/c/${r.id}">
+          const verified = !!(r.verified && r.gh_login);
+          const av = verified ? avatarSrc(r.gh_avatar, 88) : null;
+          const avatar = !verified
+            ? html`<span class="av anon" aria-hidden="true">${a?.emoji ?? "?"}</span>`
+            : av
+              ? html`<img class="av" src="${av}" alt="" width="44" height="44" loading="lazy">`
+              : html`<span class="av ph" aria-hidden="true" style="background:${a?.color ?? "#a3ff12"}">${(r.gh_login?.[0] ?? "?").toUpperCase()}</span>`;
+          return html`<li><a class="row${idx < 3 ? ` top${idx + 1}` : ""}${verified ? "" : " is-anon"}" href="/c/${r.id}">
   <span class="rank">${idx === 0 ? "👑" : idx + 1}</span>
-  ${av ? html`<img class="av" src="${av}" alt="" width="44" height="44" loading="lazy">` : html`<span class="av ph" aria-hidden="true" style="background:${a?.color ?? "#a3ff12"}">${(r.gh_login[0] ?? "?").toUpperCase()}</span>`}
-  <span class="who"><b>@${r.gh_login}</b><span>${a?.emoji ?? ""} ${a?.short ?? ""}</span></span>
+  ${avatar}
+  <span class="who">${verified ? html`<b class="nm"><span>@${r.gh_login}</span>${VERIFIED_BADGE}</b>` : html`<b class="nm"><span>Anonymous</span></b>`}<span>${a?.emoji ?? ""} ${a?.short ?? ""}</span></span>
   <span class="val"><b>${fmt(r.v)}</b><span>${c.unit}</span></span>
 </a></li>`;
         })}</ol>`
-      : html`<div class="empty"><span class="big" aria-hidden="true">${c.emoji}</span>No claimed ${year} cards with ${c.label.toLowerCase()} yet.<br>Run ${PROJECT.name}, hit share, claim with GitHub. Be first.</div>`;
+      : html`<div class="empty"><span class="big" aria-hidden="true">${c.emoji}</span>No ${verifiedOnly ? "verified " : ""}${year} cards with ${c.label.toLowerCase()} on the board yet.<br>Run ${PROJECT.name}, hit share, post it to the board. Be first.</div>`;
     return html`<section class="panel" role="tabpanel" id="panel-${c.id}" aria-labelledby="tab-${c.id}"${i === 0 ? "" : raw(" hidden")}>${list}</section>`;
   });
 
@@ -226,11 +269,12 @@ export function homePage({ year, years, boards, dist, origin, nonce }) {
   <section class="hero">
     <p class="kicker">Developer year in review &middot; ${year}</p>
     <h1 class="display">Who had the most <em>chaotic</em> ${year}?</h1>
-    <p class="muted">Rage prompts, token burn, abandoned side projects and uptime streaks. Only cards claimed with GitHub, one per dev.</p>
+    <p class="muted">Rage prompts, token burn, abandoned side projects and uptime streaks. Post yours anonymously or verified with GitHub.</p>
   </section>
-  ${strip}
+  <div class="boardbar">${statLine(st, year)}${filter}</div>
   ${tabs}
   ${panels}
+  ${whosWho(st, year)}
   ${ctaBlock()}
   <p class="foot">Stats are computed locally by the ${PROJECT.name} CLI and self-reported. For fun, not for HR.</p>
 </main>`;

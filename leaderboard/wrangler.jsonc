@@ -32,10 +32,12 @@
     // Global daily (UTC) budgets: past the card cap POST /api/cards answers 503; past the image
     // byte cap cards are still accepted but get the default OG image.
     "GLOBAL_CARDS_PER_DAY": "20000",
-    "GLOBAL_OG_BYTES_PER_DAY": "314572800"
+    "GLOBAL_OG_BYTES_PER_DAY": "314572800",
+    // New anonymous board listings (POST /api/cards/:id/list) per network per UTC day.
+    "ANON_LISTS_PER_DAY": "5"
   },
 
-  // Daily cleanup: deletes cards never claimed with GitHub after 30 days (scheduled() in src/index.js).
+  // Daily cleanup: deletes cards never claimed with GitHub nor listed anonymously after 30 days (scheduled() in src/index.js).
   "triggers": { "crons": ["17 3 * * *"] }
 
   // Secrets (never in this file; see README):

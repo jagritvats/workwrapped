@@ -1,6 +1,6 @@
 {
   "name": "workwrapped-linux-x64",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "The Linux x64 (static musl, works on glibc and Alpine) binary for workwrapped. Install \"workwrapped\" instead of this package.",
   "keywords": [
     "workwrapped"

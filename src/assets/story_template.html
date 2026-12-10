@@ -690,6 +690,14 @@
   .post-card .row-btns .btn.go { flex-grow: 2; }
   .post-card .quiet-a { margin-top: 8px; font-size: 11.5px; }
   .post-card .quiet-link { font-size: 11px; }
+  .post-card .post-keep { display: block; margin: 8px auto 0; font-size: 11.5px; }
+  .post-anon { margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+  .post-attach { display: flex; width: 100%; justify-content: center; margin-top: 10px; text-decoration: none; box-sizing: border-box; }
+  .post-anon-on { color: #d9f99d; font-weight: 800; }
+  .post-anon .quiet-link { font-size: 12px; }
+  .post-later { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .post-later .quiet-link { font-size: 11.5px; }
+  .post-attach + .post-later { justify-content: center; margin-top: 8px; }
   .sent-link { appearance: none; border: 0; background: none; padding: 0; color: var(--muted); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   .sent-link:hover { color: #fff; }
   .sent-box { margin: -6px 0 12px; }
@@ -5095,7 +5103,7 @@
   }
 
   // UI state of the Share sheet that survives re-renders.
-  const shareUi = { sentOpen: false, busy: false, postBusy: false, postErr: "", cont: null };
+  const shareUi = { sentOpen: false, busy: false, postBusy: false, listBusy: false, postErr: "", cont: null };
   let shareView = "main";
   function setShareBusy(on) {
     shareUi.busy = on;
@@ -5146,8 +5154,10 @@
     if (canPost()) return "Shares an unlisted, numbers-only card &middot; " + sent;
     return "Links to " + esc(LINKS.short) + (DATA.is_demo ? " &middot; demo decks don't post" : "");
   }
-  // Compact "Post to leaderboard" row, or the post outcome: card link, with "Post publicly with
-  // GitHub" as the primary action and "Keep unlisted" to dismiss it.
+  // Compact "Post to leaderboard" row, or the post outcome: card link with three choices:
+  // "Post publicly with GitHub" (primary), "Post anonymously" (secondary, /list with the delete
+  // token) and a small "Keep unlisted" link. Once on the board anonymously: "undo" (/unlist) and
+  // the GitHub claim stays on offer as an upgrade.
   function postPanel() {
     if (!canPost()) return "";
     const prev = existingPost();
@@ -5156,12 +5166,24 @@
         ${shareUi.postErr ? `<p class="err" style="margin:-4px 0 10px;">${esc(shareUi.postErr)}</p>` : ""}`;
     }
     const claim = safeHttpUrl(prev.claim);
-    const fresh = !!claim && !prev.kept;
+    const busy = shareUi.listBusy;
+    const fresh = !prev.kept && !prev.anon;
+    const ghLink = (cls, label) => claim ? `<a class="${cls}" data-act="claim" href="${esc(claim)}" target="_blank" rel="noopener noreferrer">${label}</a>` : "";
+    const head = prev.anon ? "Posted &middot; anonymous board entry" : fresh ? "Posted &middot; unlisted card" : "Your unlisted card";
+    let choices = "";
+    if (prev.anon) {
+      choices = `<div class="post-anon"><span class="post-anon-on">&#10003; On the board anonymously</span> &middot; <button type="button" class="quiet-link" data-act="unlistanon"${busy ? " disabled" : ""}>${busy ? "undoing&hellip;" : "undo"}</button></div>
+        ${ghLink("btn go post-attach", "Attach your GitHub account &rarr; &#10003; verified")}`;
+    } else if (fresh) {
+      choices = `<div class="row-btns post-choices">${ghLink("btn go", "Post publicly with GitHub &rarr;")}<button type="button" class="btn" data-act="listanon"${busy ? " disabled" : ""}>${busy ? "Posting&hellip;" : "Post anonymously"}</button></div>
+        <button type="button" class="quiet-link post-keep" data-act="keep">Keep unlisted</button>`;
+    } else {
+      choices = `${ghLink("btn go post-attach", "Post publicly with GitHub &rarr;")}<div class="post-later"><button type="button" class="quiet-link" data-act="listanon"${busy ? " disabled" : ""}>${busy ? "posting&hellip;" : "or post anonymously"}</button></div>`;
+    }
     return `<div class="post-card">
-        <div class="post-card-top"><span>${fresh ? "Posted &middot; unlisted card" : "Your unlisted card"}</span><button type="button" class="quiet-link" data-act="unpost">remove card</button></div>
+        <div class="post-card-top"><span>${head}</span><button type="button" class="quiet-link" data-act="unpost">remove card</button></div>
         <div class="result-link"><input type="text" readonly value="${esc(prev.url)}" aria-label="Card link" /><button type="button" class="btn" data-act="copycard">Copy</button></div>
-        ${fresh ? `<div class="row-btns"><a class="btn go" data-act="claim" href="${esc(claim)}" target="_blank" rel="noopener noreferrer">Post publicly with GitHub &rarr;</a><button type="button" class="btn" data-act="keep">Keep unlisted</button></div>`
-          : claim ? `<a class="quiet-a" data-act="claim" href="${esc(claim)}" target="_blank" rel="noopener noreferrer">Post it publicly with GitHub &rarr;</a>` : ""}
+        ${choices}
       </div>`;
   }
   function openShare() {
@@ -5229,6 +5251,12 @@
       } else if (act === "copycard") {
         const prev = existingPost();
         if (prev) await copyText(prev.url, "Card link copied");
+      } else if (act === "listanon" || act === "unlistanon") {
+        const prev = existingPost();
+        if (!prev || shareUi.listBusy) return;
+        shareUi.listBusy = true;
+        refreshShareSheet();
+        try { await setAnonListing(prev, act === "listanon"); } finally { shareUi.listBusy = false; refreshShareSheet(); }
       } else if (act === "keep") {
         const prev = existingPost();
         if (prev) { updatePost(prev.id, { kept: true }); renderShareSheet(); showToast("Kept unlisted: only people with the link can see it"); }
@@ -5427,6 +5455,46 @@
       showToast("Couldn't remove it right now. Try again from the Share sheet.", 4200);
       return false;
     }
+  }
+
+  // Anonymous board listing: POST /api/cards/:id/list (or /unlist to undo) with the card's delete
+  // token. Sends nothing else: no identity, no new data. Servers older than this feature answer
+  // the unknown route with a plain 404 "not found" (a bad token says "not found or bad token").
+  async function setAnonListing(rec, on) {
+    let r = null, data = null;
+    try {
+      r = await fetch(LINKS.leaderboard + "/api/cards/" + encodeURIComponent(String(rec.id)) + (on ? "/list" : "/unlist"), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ delete_token: String(rec.delete_token) }),
+        credentials: "omit"
+      });
+      try { data = await r.json(); } catch (_) {}
+    } catch (_) {
+      showToast("Couldn't reach the leaderboard. Try again in a bit.", 4200);
+      return false;
+    }
+    const msg = data && typeof data.error === "string" ? data.error.slice(0, 160) : "";
+    if (r.status === 404 && on && msg !== "not found or bad token") {
+      showToast("Anonymous posting isn't available on this leaderboard", 4200);
+      return false;
+    }
+    if (r.status === 404) {
+      showToast("This card no longer exists on the leaderboard.", 4200);
+      return false;
+    }
+    if (!r.ok) {
+      showToast(msg || ("The leaderboard said no (HTTP " + r.status + ")"), 4600);
+      return false;
+    }
+    if (on && data && data.listed === "github") {
+      updatePost(rec.id, { kept: true, anon: false });
+      showToast("It's already on the board with GitHub ✓", 3600);
+      return true;
+    }
+    updatePost(rec.id, on ? { anon: true, kept: false } : { anon: false });
+    showToast(on ? "On the board anonymously" : "Off the board: back to an unlisted card", 3600);
+    return true;
   }
 
   // "Card link created · Undo" for ~8 s after a silent post; Undo deletes the card.

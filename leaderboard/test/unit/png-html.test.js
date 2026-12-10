@@ -123,13 +123,20 @@ test("adversarial payload never reaches the card page, OG/Twitter meta or captio
 });
 
 test("home page renders empty state and populated board", () => {
-  const empty = homePage({ year: 2026, years: [], boards: {}, dist: [], origin: "https://x", nonce: "N" });
-  assert.ok(empty.includes("No claimed 2026 cards"));
+  const empty = homePage({ year: 2026, years: [], boards: {}, origin: "https://x", nonce: "N" });
+  assert.ok(empty.includes("No 2026 cards with chaos score on the board yet"));
+  assert.ok(!empty.includes('class="statline"') && !empty.includes('class="whos"'), "no counters, no stat line");
   const full = homePage({
     year: 2026,
     years: [2026, 2025],
-    boards: { rage: [{ id: "abcdefghijkm", gh_login: "o<b>", gh_avatar: "javascript:alert(1)", archetype_title: "The Corporate Phantom", v: 1234 }] },
-    dist: [{ title: "The Serial Weekend Founder", n: 31 }, { title: "The Corporate Phantom", n: 69 }],
+    boards: { rage: [{ id: "abcdefghijkm", gh_login: "o<b>", gh_avatar: "javascript:alert(1)", archetype_title: "The Corporate Phantom", v: 1234, verified: true }] },
+    stats: {
+      year: 2026, cards_total: 100, on_board: 3, listed_github: 1, listed_anon: 2,
+      archetypes: [
+        { title: "The Serial Weekend Founder", short: "Serial Weekend Founders", emoji: "🪦", color: "#a3ff12", n: 31, pct: 31 },
+        { title: "The Corporate Phantom", short: "Corporate Phantoms", emoji: "👻", color: "#38bdf8", n: 69, pct: 69 },
+      ],
+    },
     origin: "https://x",
     nonce: "N",
   });

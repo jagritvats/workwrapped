@@ -5,10 +5,19 @@ A small Cloudflare Worker + D1 app the WorkWrapped story deck can share to.
 - **Share cards**: `POST /api/cards` stores a PII-free `SharePayload` and returns a public
   link like `https://<host>/c/Xk3...`. The card page has Open Graph and Twitter meta, so links
   unfurl with a 1200×630 image.
-- **Public leaderboard** at `/`. It only lists cards claimed through GitHub, one per GitHub
-  user per year (the latest claim wins). Tabs: Chaos score, Rage prompts, Est. spend,
-  Abandoned side projects, Uptime days, Agent-commit %, Late-night commits. A strip shows how
-  the archetypes are spread across devs.
+- **Public leaderboard** at `/`. It lists cards put on the board one of two ways:
+  - **Anonymously** (`POST /api/cards/:id/list` with the deck's delete token): shown as
+    "Anonymous" with the archetype emoji, no avatar.
+  - **Claimed through GitHub**: shown as `@login` with a ✓ verified badge, one per GitHub user
+    per year (the latest claim wins). Claiming an anonymous card upgrades it.
+
+  `?verified=1` (the "Verified only" toggle, a plain link) shows only GitHub entries. Tabs:
+  Chaos score, Rage prompts, Est. spend, Abandoned side projects, Uptime days, Agent-commit %,
+  Late-night commits. A stat line under the hero ("12,345 devs wrapped in 2026 · 1,234 on the
+  board") and a "Who's who" archetype split below the board come from the global counters.
+- **Global counters** (`counters` table, per year): cards created, per archetype, and how many
+  are on the board (GitHub / anonymous). They count every card ever wrapped, listed or not, and
+  only an owner's DELETE takes a card back out: the 30-day expiry never decrements them.
 - **GitHub claim** (optional) uses OAuth with no scopes. When the secrets aren't set, claim
   links show a friendly "public board not configured" page and everything else still works.
 
@@ -76,6 +85,10 @@ The smoke test checks these:
 - The card page has OG/Twitter meta and a CSP header, and text is escaped.
 - `og.png` serves the uploaded image with its metadata stripped, or falls back to the default.
 - The board leaves out unclaimed cards.
+- Anonymous listing: `/list` needs the delete token (bad token 404), is idempotent, shows the
+  card as "Anonymous" on the board but not under `?verified=1`, the card page says "On the
+  2022 board anonymously", `/unlist` takes it off, and `/api/stats` counts follow
+  create / list / unlist / delete.
 - Claim links show the "not configured" page when there are no OAuth secrets.
 - A simulated claim works through `POST /__test/claim`. That route only exists when
   `ENABLE_TEST_ROUTES=1` and never calls GitHub.
@@ -131,8 +144,10 @@ because the deck is usually opened from `file://`. No credentials or cookies are
   20,000) new cards get a 503 with a friendly `error` and `Retry-After`; past
   `GLOBAL_OG_BYTES_PER_DAY` (default 300 MiB) of stored images, cards are still created but
   get the default OG image (`"og_image": "default"`).
-- Cards nobody claims with GitHub are deleted 30 days after they're created (daily cron,
-  `scheduled()` in `src/index.js`). Claimed cards stay until their owner deletes them.
+- Cards nobody claims with GitHub or lists anonymously are deleted 30 days after they're
+  created (daily cron, `scheduled()` in `src/index.js`). Claimed and anonymously listed cards
+  stay until their owner unlists or deletes them (an unlisted unclaimed card falls back under
+  the 30-day rule). Expiry never changes the counters.
 
 Response `201`:
 
@@ -146,26 +161,48 @@ Response `201`:
 
 Only SHA-256 hashes of the claim and delete tokens are stored.
 
-### `POST /api/cards/:id/unlist` and `DELETE /api/cards/:id`
+### `POST /api/cards/:id/list`, `POST /api/cards/:id/unlist` and `DELETE /api/cards/:id`
 
-Both need the delete token, sent as `Authorization: Bearer <delete_token>` or in the JSON body
-as `{ "delete_token": "..." }`.
+All three need the delete token, sent as `Authorization: Bearer <delete_token>` or in the JSON
+body as `{ "delete_token": "..." }`.
 
-- **Unlist** hides the card from the board but keeps its link working.
-- **Delete** removes the card and its image.
+- **List** puts the card on its year's board anonymously. It's idempotent and answers
+  `{ "ok": true, "id", "year", "listed": "anonymous", "verified": false }`. A card already
+  claimed with GitHub stays claimed (`"listed": "github", "verified": true`); a claimed card
+  that was unlisted gets a 409 (claim it again instead). Each network can make
+  `ANON_LISTS_PER_DAY` (default 5) new anonymous listings per UTC day (429 past that);
+  re-listing an already listed card doesn't count.
+- **Unlist** takes the card off the board (GitHub or anonymous) but keeps its link working.
+- **Delete** removes the card and its image, and takes it out of the counters.
 
-An unknown card and a bad token both get the same 404.
+List and unlist share a per-network limit of 60 calls an hour. An unknown card and a bad token
+both get the same 404 (`"not found or bad token"`); an unknown route answers `"not found"`,
+which is how the deck tells an older server without `/list` apart.
 
-### `GET /api/leaderboard?year=2026`
+### `GET /api/leaderboard?year=2026[&verified=1]`
 
-Returns the board as JSON: claimed cards only, plus the archetype counts.
+Returns the board as JSON: GitHub-claimed and anonymous entries (only GitHub ones with
+`verified=1`), plus the board's archetype counts. Each entry has `verified` (boolean);
+anonymous entries have `login` and `avatar` set to `null`. Cached 30 s.
+
+### `GET /api/stats?year=2026`
+
+The year's global counters, cached 60 s:
+
+```json
+{ "year": 2026, "cards_total": 12345, "on_board": 1234, "listed_github": 1000, "listed_anon": 234,
+  "archetypes": [{ "title": "The 2 AM Vibe-Architect", "emoji": "🌙", "n": 2400, "pct": 19.4 }, ...] }
+```
+
+`cards_total` and `archetypes` count every card created that year (listed or not, expired or
+not) minus cards their owner deleted; `on_board` is what's listed right now.
 
 ### Pages
 
 | Path | What |
 | --- | --- |
-| `GET /` | The leaderboard. `?year=` picks the year (default: current UTC year). Tabs switch without a reload and work without JS too (`#rage` etc.). |
-| `GET /c/:id` | The receipt-style card page, with OG/Twitter meta. `noindex` until the card is claimed and listed. |
+| `GET /` | The leaderboard. `?year=` picks the year (default: current UTC year), `?verified=1` shows GitHub-verified entries only. Tabs switch without a reload and work without JS too (`#rage` etc.). |
+| `GET /c/:id` | The receipt-style card page, with OG/Twitter meta. `noindex` until the card is claimed and listed. An anonymously listed card says "On the 2026 board anonymously" and points the owner to the GitHub claim in their deck (the page has no claim token). |
 | `GET /c/:id/og.png` | The social image: the uploaded PNG if there is one, else `public/default-og.png`. |
 | `GET /auth/github?card=&token=` | Starts a claim. Checks the token, sets a signed HttpOnly state cookie and redirects to GitHub. |
 | `GET /auth/github/callback` | Checks the state, exchanges the code, reads the GitHub `login`, `id` and `avatar_url`, and shows a confirmation page ("Put this card on the board as @login?"). Nothing is claimed yet. |
@@ -286,7 +323,9 @@ WORKWRAPPED_LEADERBOARD_URL=http://127.0.0.1:8787 workwrapped demo -o demo.html
 ```
 
 The deck sends `POST {url}/api/cards` with `{ card: report.share, og_png? }`. It shows the
-user `url` to share and `claim_url` to get onto the board, and keeps `delete_token` so the
-user can remove the card later.
+user `url` to share and three choices: "Post publicly with GitHub" (`claim_url`), "Post
+anonymously" (`POST /api/cards/:id/list` with the stored `delete_token`, undo = `/unlist`) and
+"Keep unlisted". It keeps `delete_token` so the user can remove the card later. Against a
+server without `/list` it shows "Anonymous posting isn't available on this leaderboard".
 
 If you fork the project, change the repo URL and install command in `src/config.js` (`PROJECT`).

@@ -5,7 +5,11 @@
 export const DEFAULT_CARDS_PER_HOUR = 20; // per IPv4 /32 or IPv6 /64
 export const DEFAULT_GLOBAL_CARDS_PER_DAY = 20_000;
 export const DEFAULT_GLOBAL_OG_BYTES_PER_DAY = 300 * 1024 * 1024;
-/** Unclaimed cards are deleted by the daily cron after this many days. */
+/** New anonymous board listings per network per UTC day (wrangler var ANON_LISTS_PER_DAY). */
+export const DEFAULT_ANON_LISTS_PER_DAY = 5;
+/** list / unlist calls per network per hour. */
+export const LIST_WRITES_PER_HOUR = 60;
+/** Unclaimed cards are deleted by the daily cron after this many days (not anonymously listed ones). */
 export const UNCLAIMED_TTL_DAYS = 30;
 
 /**
