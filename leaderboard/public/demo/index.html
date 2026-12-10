@@ -581,6 +581,13 @@
   .share-btn svg { width: 15px; height: 15px; }
   .eq-bars { display: none; position: absolute; right: 4px; bottom: 4px; align-items: flex-end; gap: 1.5px; height: 8px; }
   .icon-btn.on .eq-bars { display: inline-flex; }
+  /* Soundtrack preference is on but the browser is waiting for the first tap/key to allow audio. */
+  .icon-btn.armed { border-color: rgba(163,255,18,0.55); }
+  .icon-btn.armed::after {
+    content: ""; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%;
+    background: #a3ff12; box-shadow: 0 0 0 0 rgba(163,255,18,0.7); animation: armedPulse 1.6s ease-out infinite;
+  }
+  @keyframes armedPulse { 0% { box-shadow: 0 0 0 0 rgba(163,255,18,0.7); } 80%, 100% { box-shadow: 0 0 0 7px rgba(163,255,18,0); } }
   .eq-bar { width: 2px; border-radius: 99px; background: #a3ff12; height: 4px; animation: eqBounce 0.78s ease-in-out infinite alternate; }
   .eq-bar:nth-child(1) { animation-duration: 0.72s; }
   .eq-bar:nth-child(2) { animation-duration: 0.54s; animation-delay: 0.16s; }
@@ -607,6 +614,12 @@
   .vol-pct { font-family: var(--font-mono); font-size: 10px; color: var(--muted); min-width: 30px; text-align: right; }
 
   .kbd-hint { text-align: center; font-size: 10.5px; color: var(--dim); font-family: var(--font-mono); }
+  .demo-line { text-align: center; font-size: 10.5px; line-height: 1.4; color: var(--dim); font-family: var(--font-mono); }
+  .demo-line[hidden] { display: none; }
+  .demo-line code { color: #d9f99d; font-family: inherit; }
+  .demo-line > span, .demo-line > a { white-space: nowrap; }
+  .oss-link { color: var(--dim); text-decoration: none; border-bottom: 1px dotted rgba(255,255,255,0.25); }
+  .oss-link:hover, .oss-link:focus-visible { color: #fff; border-bottom-color: #a3ff12; }
 
   /* ---------- SHEETS / MODALS ---------- */
   .scrim {
@@ -650,6 +663,36 @@
   .action b { font-size: 12.5px; }
   .action span { font-size: 10px; color: var(--dim); font-family: var(--font-mono); }
   .caption-box { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,0.35); border: 1px dashed rgba(255,255,255,0.18); font-size: 11.5px; line-height: 1.45; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow-y: auto; user-select: text; }
+  .soc-row { display: flex; justify-content: space-between; gap: 6px; margin: 0 0 4px; }
+  .soc {
+    appearance: none; position: relative; flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%; padding: 0; cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.06); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+  }
+  .soc svg { width: 20px; height: 20px; }
+  .soc:hover, .soc:focus-visible { transform: translateY(-1px); border-color: rgba(255,255,255,0.4); }
+  .soc[data-soc="x"]:hover { background: #000; }
+  .soc[data-soc="linkedin"]:hover { background: #0a66c2; border-color: #0a66c2; }
+  .soc[data-soc="whatsapp"]:hover { background: #1da851; border-color: #1da851; }
+  .soc[data-soc="instagram"]:hover { background: linear-gradient(45deg, #f9a825, #e1306c 45%, #833ab4); border-color: #e1306c; }
+  .soc[data-soc="copy"]:hover, .soc[data-soc="more"]:hover { background: #a3ff12; border-color: #a3ff12; color: #04120a; }
+  .soc[disabled] { opacity: 0.55; cursor: progress; }
+  @media (hover: hover) {
+    .soc::after {
+      content: attr(data-label); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+      padding: 3px 7px; border-radius: 6px; background: #000; color: #fff; font-size: 10.5px; font-weight: 700; white-space: nowrap;
+      opacity: 0; pointer-events: none; transition: opacity 0.12s ease; z-index: 2;
+    }
+    .soc:hover::after, .soc:focus-visible::after { opacity: 1; }
+  }
+  .soc-note { font-size: 10.5px; color: var(--dim); text-align: center; margin: 7px 0 12px; }
+  .ig-panel { display: flex; gap: 14px; align-items: center; padding: 12px; border-radius: 14px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.13); }
+  .ig-panel img { width: 132px; height: 132px; flex-shrink: 0; border-radius: 10px; image-rendering: pixelated; background: #f8f5ec; }
+  .ig-panel b { display: block; font-size: 15px; margin-bottom: 4px; }
+  .ig-panel p { margin: 0; font-size: 12px; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }
+  .ig-panel code { font-family: var(--font-mono); font-size: 10.5px; color: #d9f99d; }
+  @media (max-width: 380px) { .soc { width: 42px; height: 42px; } .soc svg { width: 18px; height: 18px; } .ig-panel { flex-direction: column; text-align: center; } }
   .json-box { margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: #05070c; border: 1px solid rgba(255,255,255,0.12); font-family: var(--font-mono); font-size: 10.5px; line-height: 1.45; color: #a7f3d0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 38dvh; overflow-y: auto; user-select: text; }
   .sheet p.note { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
   .sheet .row-btns { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
@@ -704,6 +747,7 @@
     }
     .controls-deck { padding: 0 8px; }
     .kbd-hint { display: none; }
+    .demo-line { font-size: 10px; }
   }
   @media (max-width: 360px) {
     .icon-btn { width: 34px; height: 34px; }
@@ -723,7 +767,7 @@
 </style>
 </head>
 <body>
-<script id="wrapped-data" type="application/json">{"version":"0.1.0","year":2026,"generated_at":"2026-12-10T20:11:42.690293900Z","is_demo":true,"redacted":false,"host_os":"WorkWrapped Demo OS 2026","host_name":"founder-laptop-pro","scan_duration_ms":412,"act_timings_ms":{"laptop_ms":148,"agents_ms":312,"graveyard_ms":284,"torture_ms":96},"act1_laptop":{"available":true,"browsers_scanned":["Chrome","Arc","Firefox"],"total_visits":68420,"unique_domains":1247,"work_hour_job_hunting_visits":312,"top_job_sites":[{"name":"linkedin.com","count":148},{"name":"levels.fyi","count":74},{"name":"boards.greenhouse.io","count":52},{"name":"teamblind.com","count":38}],"work_hour_shopping_visits":429,"top_shopping_sites":[{"name":"amazon.com","count":211},{"name":"doordash.com","count":118},{"name":"ebay.com","count":54},{"name":"ikea.com","count":46}],"top_domains":[{"name":"github.com","count":14820},{"name":"localhost","count":11390},{"name":"docs.rs","count":6410},{"name":"stackoverflow.com","count":5290},{"name":"youtube.com","count":4870},{"name":"linear.app","count":3940},{"name":"notion.so","count":3120},{"name":"amazon.com","count":2615}],"bookmarks_added_in_year":243,"bookmarks_never_opened":219,"bookmark_graveyard_samples":["Build a Distributed SQL Engine in Rust (Part 1 of 19)","Why Your Sleep Schedule Is Quietly Sabotaging Your Code","Kubernetes The Hard Way — Weekend Self-Study Guide","Zero-Copy Async Parsers Deep Dive","10 Habits of Staff Engineers Who Never Burn Out"],"downloads_total_files":1482,"downloads_total_bytes":34896609280,"screenshot_count":684,"screenshot_bytes":1932735283,"installer_hoard_count":47,"installer_hoard_bytes":11381663334,"final_v2_shame_files":[{"name":"Resume_FINAL_v3_ACTUALLY_FINAL (2).pdf","copies_or_version":5,"size_bytes":412890},{"name":"Q3_Architecture_Diagram_v2_final_FIXED.png","copies_or_version":4,"size_bytes":2845120},{"name":"tax_receipts_2025_FINAL_v4.zip","copies_or_version":4,"size_bytes":18432000},{"name":"deck_board_review_FINAL_FINAL.pptx","copies_or_version":3,"size_bytes":14920400}],"hourly_activity":[3120,2480,1490,610,240,180,420,1190,2840,4120,4560,4290,3680,4310,4620,4190,3410,2380,1920,2490,3540,4480,4920,5140],"peak_hour":23,"late_night_visits":9842,"friday_afternoon_ratio":0.34,"roast_line":"312 work-hour job-board visits, 429 daytime shopping sprees, and 219 bookmarks you swore you'd read this weekend—your green Slack dot deserves an Oscar.","notes":["Demo dataset — run without --demo to scan your own machine locally."]},"act2_agents":{"available":true,"agents_detected":["Claude Code","Codex","OpenCode"],"sessions_scanned":386,"total_user_prompts":4812,"total_assistant_turns":6190,"total_tokens_reported":148920400,"estimated_spend_usd":428.6,"politeness_by_quarter":[{"quarter":"Q1","prompts":1040,"polite_rate_pct":74.2,"rage_rate_pct":2.1},{"quarter":"Q2","prompts":1218,"polite_rate_pct":48.6,"rage_rate_pct":9.4},{"quarter":"Q3","prompts":1294,"polite_rate_pct":21.3,"rage_rate_pct":24.8},{"quarter":"Q4","prompts":1260,"polite_rate_pct":11.8,"rage_rate_pct":37.5}],"polite_prompts":1789,"rage_prompts":930,"all_caps_prompts":164,"month_politeness_died":"July 2026","sycophancy_count":1428,"top_apology_phrase":"You're absolutely right!","longest_retry_loop":{"agent":"Claude Code","command_or_tool":"cargo test --workspace","streak":11,"session_label":"payments-migration-2am.jsonl"},"zombie_mcp_servers":[{"server_name":"playwright","config_source":"~/.claude/settings.json","estimated_tokens":6420000,"estimated_usd":19.26},{"server_name":"github","config_source":"~/.claude.json","estimated_tokens":4890000,"estimated_usd":14.67},{"server_name":"sentry","config_source":".mcp.json","estimated_tokens":2940000,"estimated_usd":8.82}],"zombie_mcp_estimated_tokens":14250000,"zombie_mcp_estimated_usd":42.75,"most_fought_over_files":[{"name":"src/auth/session.rs","count":64},{"name":"src/api/billing.ts","count":49},{"name":"Cargo.toml","count":38},{"name":"src/ui/dashboard.tsx","count":33},{"name":"migrations/004_users.sql","count":27}],"human_prompt_chars":1420000,"agent_output_chars":38940000,"top_tools":[{"name":"Read","count":4210},{"name":"Edit","count":3180},{"name":"Bash","count":2640},{"name":"Grep","count":1920},{"name":"Write","count":840}],"roast_line":"Politeness died in July 2026: you watched `cargo test --workspace` fail 11 times in a row while paying $42.75 in context rent for 3 Zombie MCP servers you never called once.","notes":[],"politeness_by_month":[{"month":"Jan","prompts":320,"polite_rate_pct":81.3,"rage_rate_pct":1.2},{"month":"Feb","prompts":340,"polite_rate_pct":74.7,"rage_rate_pct":2.0},{"month":"Mar","prompts":380,"polite_rate_pct":67.9,"rage_rate_pct":3.0},{"month":"Apr","prompts":390,"polite_rate_pct":58.2,"rage_rate_pct":6.4},{"month":"May","prompts":404,"polite_rate_pct":48.8,"rage_rate_pct":9.2},{"month":"Jun","prompts":424,"polite_rate_pct":39.6,"rage_rate_pct":12.3},{"month":"Jul","prompts":418,"polite_rate_pct":24.2,"rage_rate_pct":25.6},{"month":"Aug","prompts":436,"polite_rate_pct":21.1,"rage_rate_pct":24.1},{"month":"Sep","prompts":440,"polite_rate_pct":18.9,"rage_rate_pct":24.8},{"month":"Oct","prompts":446,"polite_rate_pct":14.3,"rage_rate_pct":33.2},{"month":"Nov","prompts":428,"polite_rate_pct":12.1,"rage_rate_pct":37.4},{"month":"Dec","prompts":386,"polite_rate_pct":8.8,"rage_rate_pct":42.5}],"sampled":false},"act3_graveyard":{"available":true,"repos_scanned":43,"total_commits_in_year":1648,"weekend_startups_abandoned":9,"abandoned_repo_names":["ai-calendar-killer","rust-notion-clone","stealth-saas-v2","local-rag-notes","micro-crm-weekend","terminal-spotify-3d"],"total_stashes":37,"oldest_stash":{"repo_name":"billing-core","message":"temp auth refactor","age_days":294,"date_str":"2026-02-19"},"low_effort_commits":418,"swear_commits":63,"late_night_commits":342,"revert_commits":29,"commit_madness_samples":["please work i have a family","wip","fix fix actual fix for real this time","why is CI red it passed on my machine","do not touch this regex or you are fired","asdfasdf"],"dead_artifact_bytes":19542101196,"total_artifact_bytes":27917287424,"heaviest_dead_repos":[{"repo_name":"rust-notion-clone","artifact_kind":"target","bytes":8912057139,"days_untouched":142},{"repo_name":"ai-calendar-killer","artifact_kind":"node_modules","bytes":5261334937,"days_untouched":188},{"repo_name":"local-rag-notes","artifact_kind":".venv","bytes":3543348019,"days_untouched":117},{"repo_name":"stealth-saas-v2","artifact_kind":"node_modules","bytes":1825361101,"days_untouched":96}],"shell_histories_scanned":["~/.zsh_history","ConsoleHost_history.txt"],"total_shell_commands":19480,"top_commands":[{"name":"git","count":4920},{"name":"cargo","count":3410},{"name":"rg","count":1890},{"name":"docker","count":1240},{"name":"pnpm","count":1110},{"name":"ssh","count":740}],"typo_hall_of_fame":[{"name":"gti","count":142},{"name":"sl","count":89},{"name":"dcoker","count":44},{"name":"crago","count":37},{"name":"pytohn","count":29}],"force_push_count":41,"rm_rf_count":186,"kill_9_count":73,"roast_line":"18.2 GB of orphaned `target/` and `node_modules/` across 9 dead weekend startups, plus a 294-day-old stash that legally qualifies for squatter's rights.","notes":[],"agent_authored_commits":517,"agent_commit_signers":[{"name":"Claude","count":342},{"name":"Codex","count":131},{"name":"Copilot","count":44}]},"act4_torture":{"available":true,"current_uptime_hours":164.5,"longest_uptime_streak_days":23.4,"total_sleep_wake_cycles":418,"unexpected_reboots_or_crashes":11,"low_battery_cliffhangers":27,"latest_lid_close_time":"03:47 AM (Oct 14)","cpu_brand":"AMD Ryzen 9 9950X 16-Core Processor","total_ram_gb":64.0,"repeated_search_amnesia":[{"name":"git undo last commit","count":19},{"name":"tar extract gz flags","count":14},{"name":"center a div css","count":11},{"name":"rust borrow checker lifetime elision","count":9},{"name":"regex match multiline","count":8},{"name":"kill process on port 3000","count":7},{"name":"crontab every 15 minutes","count":6},{"name":"convert timestamp to utc python","count":5}],"longest_rabbit_hole":{"domain":"docs.rs","consecutive_pages":47,"date_label":"Oct 14, 2026"},"wikipedia_or_docs_spirals":34,"ics_files_scanned":3,"total_meetings":618,"total_meeting_hours":412.0,"recurring_meetings":441,"friday_after_4pm_ambushes":14,"back_to_back_marathons":39,"busiest_meeting_day":"Wed, Oct 14 (8 meetings)","top_meeting_title":"Quick Sync (Never Quick)","roast_line":"Survived 412.0 hours of meetings (14 Friday 4pm ambushes) and Googled \"git undo last commit\" 19 times while refusing to reboot for 23.4 straight days.","notes":[]},"finale":{"archetype_title":"The Polite-Turned-Ferocious Prompt Commander","archetype_subtitle":"Chief AI Supervisor & Sunk-Cost Negotiator","archetype_tagline":"Started the year saying \"please\". By July 2026, it was ALL CAPS and no punctuation.","chaos_score":100,"caffeine_index":100,"badges":[{"icon":"🤖","title":"AI Couple's Counseling","detail":"Politeness flatlined in July 2026 (930 rage prompts and 1,428 agent apologies)"},{"icon":"🤝","title":"Pair Programming Pro","detail":"517 commits co-signed by coding agents (31% of your year)"},{"icon":"🪦","title":"Graveyard Curator","detail":"9 abandoned weekend projects and 18.2 GB of dormant build fossils"},{"icon":"🔥","title":"Live Dangerously","detail":"41 force-pushes, 186 rm -rf invocations and 73 kill -9 verdicts"},{"icon":"🔋","title":"Silicon Endurance","detail":"23.4-day uptime streak, 418 sleep/wake cycles and 11 crashes survived"},{"icon":"📅","title":"Calendar Gladiator","detail":"412 meeting hours, 39 back-to-back marathons and 14 Friday 4pm ambushes"}],"headline_stats":[{"label":"Work-Hour Stealth Tabs","value":"741","act":"Act I"},{"label":"Bookmark Graveyard","value":"219 unread","act":"Act I"},{"label":"Agent Prompts Sent","value":"4,812","act":"Act II"},{"label":"Est. Token Spend","value":"$429","act":"Act II"},{"label":"Dead Artifact Tax","value":"18.2 GB","act":"Act III"},{"label":"Abandoned Startups","value":"9","act":"Act III"},{"label":"Longest Uptime Streak","value":"23.4 days","act":"Act IV"},{"label":"Meeting Time Served","value":"412.0 hrs","act":"Act IV"}],"executive_roast":"19% of your 4,812 prompts were pure rage. The model apologized 1,428 times, which somehow made it worse. And you still found time for 412 hours of meetings.","archetype_emoji":"🫡","archetype_mix":[{"title":"The Polite-Turned-Ferocious Prompt Commander","emoji":"🫡","pct":18.7},{"title":"The 2 AM Vibe-Architect","emoji":"🌙","pct":18.4},{"title":"The Meeting Survivor & Tab Hoarder","emoji":"📅","pct":17.0},{"title":"The Silicon Taskmaster","emoji":"🔋","pct":16.3},{"title":"The Serial Weekend Founder","emoji":"🪦","pct":15.4},{"title":"The Corporate Phantom","emoji":"👻","pct":14.2}],"compliment":"1,648 commits this year. Whatever else happened, you shipped. You never stopped pushing the tools until they worked for you. That's not rage, that's standards.","tiers":[{"metric":"Rage","tier":"Feral","emoji":"🐺"},{"metric":"Politeness","tier":"Courteous","emoji":"🎩"},{"metric":"Spend","tier":"Power User","emoji":"⚡"},{"metric":"Night Owl","tier":"Vampire","emoji":"🧛"},{"metric":"Graveyard","tier":"Serial Starter","emoji":"🚀"},{"metric":"Uptime","tier":"Undead","emoji":"🧟"}],"hooks":[{"id":"politeness_decay","act":"act2","setup":"You started the year 81% polite to your agents. You finished at","value":"9%","value_num":8.8,"punchline":"polite. Politeness officially died in July 2026.","comparison":"A 73-point drop in one year.","score":90.0,"sensitive":false},{"id":"prompts","act":"act2","setup":"This year you sent your coding agents","value":"4,812","value_num":4812.0,"punchline":"prompts. 930 of them were angry.","comparison":"≈ 13 a day, weekends included.","score":85.9,"sensitive":false},{"id":"job_hunting","act":"act1","setup":"Job-board visits during work hours:","value":"312","value_num":312.0,"punchline":"visits, Monday to Friday, 9 to 6. Your green Slack dot stayed on.","comparison":"≈ 6 of them a week.","score":84.1,"sensitive":true},{"id":"agent_commits","act":"act3","setup":"Commits co-signed by your coding agents:","value":"517","value_num":517.0,"punchline":"commits. That's 31% of your 1,648 commits.","comparison":"≈ 10 agent-signed commits a week.","score":83.7,"sensitive":false},{"id":"meetings","act":"act4","setup":"Time served in meetings:","value":"412 hrs","value_num":412.0,"punchline":"across 618 meetings.","comparison":"≈ 10.3 full 40-hour work weeks.","score":82.6,"sensitive":true},{"id":"spend","act":"act2","setup":"Your coding agents quietly ran up an estimated","value":"$429","value_num":428.6,"punchline":"in tokens (estimated at API list prices).","comparison":"≈ 21 months of a $20/month AI subscription.","score":79.0,"sensitive":false},{"id":"rage","act":"act2","setup":"Prompts typed in pure, undiluted rage:","value":"930","value_num":930.0,"punchline":"rage prompts. That's 19% of everything you typed at a model.","comparison":"≈ 3 rage prompts a day, every day of the year.","score":77.8,"sensitive":false},{"id":"late_night_commits","act":"act3","setup":"Commits pushed between midnight and 5 AM:","value":"342","value_num":342.0,"punchline":"late-night commits. 21% of your year happened after midnight.","comparison":"≈ 7 after-midnight commits a week.","score":72.4,"sensitive":false},{"id":"abandoned","act":"act3","setup":"Weekend projects started with total conviction and abandoned within 72 hours:","value":"9","value_num":9.0,"punchline":"side projects. Rest in pieces.","comparison":"≈ one every 5.8 weeks.","score":72.2,"sensitive":false},{"id":"uptime","act":"act4","setup":"Your longest stretch without a reboot:","value":"23.4 days","value_num":23.4,"punchline":"of continuous uptime. Your laptop has slept less than you have.","comparison":"562 hours straight ≈ 40.1 nonstop New York→Tokyo flights (~14 h each).","score":71.3,"sensitive":false},{"id":"sycophancy","act":"act2","setup":"Times your agent apologized or told you you were absolutely right:","value":"1,428","value_num":1428.0,"punchline":"apologies and \"You're absolutely right!\"s.","comparison":"≈ 4 of them a day, every day of the year.","score":70.9,"sensitive":false},{"id":"dead_artifacts","act":"act3","setup":"Build artifacts rotting in repos you haven't touched in 45+ days:","value":"18.2 GB","value_num":18.2,"punchline":"of node_modules, target/ and .venv, guarding nothing.","comparison":"≈ 13,253 floppy disks (1.44 MB each).","score":69.7,"sensitive":false},{"id":"shopping","act":"act1","setup":"Shopping and delivery visits during work hours:","value":"429","value_num":429.0,"punchline":"visits. Procurement would like a word.","comparison":"≈ 8 of them a week.","score":67.4,"sensitive":true},{"id":"tokens","act":"act2","setup":"Tokens your agents chewed through:","value":"148.9M","value_num":148920400.0,"punchline":"tokens read, written and re-read on your behalf.","comparison":"≈ 191 copies of War and Peace (~780k tokens each).","score":65.2,"sensitive":false}],"hook_template":"You started {year} {polite_start_pct}% polite to your agents. You ended it at {polite_end_pct}%.","hook_vars":{"abandoned":"9","agent_commit_pct":"31","agent_commits":"517","archetype":"The Polite-Turned-Ferocious Prompt Commander","archetype_emoji":"🫡","caffeine":"100","caps_prompts":"164","chaos":"100","commits":"1,648","crashes":"11","dead_gb":"18.2","force_pushes":"41","graveyard_tier":"Serial Starter","late_night_commits":"342","late_night_pct":"21","meeting_hours":"412","night_tier":"Vampire","polite_end_pct":"9","polite_pct":"37","polite_prompts":"1,789","polite_start_pct":"81","politeness_tier":"Courteous","prompts":"4,812","prompts_per_day":"13","rage_pct":"19","rage_prompts":"930","rage_tier":"Feral","rm_rf":"186","sessions":"386","spend_tier":"Power User","spend_usd":"$429","stashes":"37","sycophancy":"1,428","tokens":"148.9M","uptime_days":"23.4","uptime_hours":"562","uptime_tier":"Undead","war_and_peace":"191","year":"2026","year_suffix":" in 2026"},"hook":"You started 2026 81% polite to your agents. You ended it at 9%.","share_caption":"I'm The Polite-Turned-Ferocious Prompt Commander 🫡 — politeness down from 81% to 9% and 4,812 prompts to my coding agents in 2026. Get your #WorkWrapped: https://github.com/jagritvats/workwrapped"},"quick_mode":false,"partial_acts":[],"share":{"schema":1,"year":2026,"archetype_title":"The Polite-Turned-Ferocious Prompt Commander","archetype_emoji":"🫡","archetype_mix":[{"title":"The Polite-Turned-Ferocious Prompt Commander","emoji":"🫡","pct":18.7},{"title":"The 2 AM Vibe-Architect","emoji":"🌙","pct":18.4},{"title":"The Meeting Survivor & Tab Hoarder","emoji":"📅","pct":17.0},{"title":"The Silicon Taskmaster","emoji":"🔋","pct":16.3},{"title":"The Serial Weekend Founder","emoji":"🪦","pct":15.4},{"title":"The Corporate Phantom","emoji":"👻","pct":14.2}],"chaos_score":100,"caffeine_index":100,"hook":"You started 2026 81% polite to your agents. You ended it at 9%.","metrics":[{"key":"prompts","label":"Prompts sent","value":4812.0,"display":"4,812 prompts"},{"key":"rage_prompts","label":"Rage prompts","value":930.0,"display":"930 prompts"},{"key":"polite_prompts","label":"Polite prompts","value":1789.0,"display":"1,789 prompts"},{"key":"sycophancy","label":"Agent apologies","value":1428.0,"display":"1,428 apologies"},{"key":"spend_usd","label":"Est. token spend","value":428.6,"display":"$429"},{"key":"tokens","label":"Tokens","value":148920400.0,"display":"148.9M tokens"},{"key":"commits","label":"Commits","value":1648.0,"display":"1,648 commits"},{"key":"agent_commit_pct","label":"Agent co-written commits","value":31.4,"display":"31%"},{"key":"late_night_commits","label":"Commits after midnight","value":342.0,"display":"342 commits"},{"key":"abandoned_startups","label":"Abandoned side projects","value":9.0,"display":"9 projects"},{"key":"dead_artifact_gb","label":"Dead build artifacts","value":18.2,"display":"18.2 GB"},{"key":"stashes","label":"Git stashes","value":37.0,"display":"37 stashes"},{"key":"uptime_days","label":"Longest uptime","value":23.4,"display":"23.4 days"},{"key":"crashes","label":"Crashes survived","value":11.0,"display":"11 crashes"},{"key":"late_night_visits","label":"Late-night page loads","value":9842.0,"display":"9,842 visits"},{"key":"meeting_hours","label":"Meeting hours","value":412.0,"display":"412.0 h"}],"tiers":[{"metric":"Rage","tier":"Feral","emoji":"🐺"},{"metric":"Politeness","tier":"Courteous","emoji":"🎩"},{"metric":"Spend","tier":"Power User","emoji":"⚡"},{"metric":"Night Owl","tier":"Vampire","emoji":"🧛"},{"metric":"Graveyard","tier":"Serial Starter","emoji":"🚀"},{"metric":"Uptime","tier":"Undead","emoji":"🧟"}],"badges":["AI Couple's Counseling","Pair Programming Pro","Graveyard Curator","Live Dangerously","Silicon Endurance","Calendar Gladiator"],"agents":["Claude Code","Codex","OpenCode"]},"links":{"repo_url":"https://github.com/jagritvats/workwrapped","install_cmd":"npx workwrapped","leaderboard_url":"https://workwrapped-leaderboard.jagritvats6.workers.dev"}}</script>
+<script id="wrapped-data" type="application/json">{"version":"0.1.0","year":2026,"generated_at":"2026-12-10T20:34:37.911341600Z","is_demo":true,"redacted":false,"host_os":"WorkWrapped Demo OS 2026","host_name":"founder-laptop-pro","scan_duration_ms":412,"act_timings_ms":{"laptop_ms":148,"agents_ms":312,"graveyard_ms":284,"torture_ms":96},"act1_laptop":{"available":true,"browsers_scanned":["Chrome","Arc","Firefox"],"total_visits":68420,"unique_domains":1247,"work_hour_job_hunting_visits":312,"top_job_sites":[{"name":"linkedin.com","count":148},{"name":"levels.fyi","count":74},{"name":"boards.greenhouse.io","count":52},{"name":"teamblind.com","count":38}],"work_hour_shopping_visits":429,"top_shopping_sites":[{"name":"amazon.com","count":211},{"name":"doordash.com","count":118},{"name":"ebay.com","count":54},{"name":"ikea.com","count":46}],"top_domains":[{"name":"github.com","count":14820},{"name":"localhost","count":11390},{"name":"docs.rs","count":6410},{"name":"stackoverflow.com","count":5290},{"name":"youtube.com","count":4870},{"name":"linear.app","count":3940},{"name":"notion.so","count":3120},{"name":"amazon.com","count":2615}],"bookmarks_added_in_year":243,"bookmarks_never_opened":219,"bookmark_graveyard_samples":["Build a Distributed SQL Engine in Rust (Part 1 of 19)","Why Your Sleep Schedule Is Quietly Sabotaging Your Code","Kubernetes The Hard Way — Weekend Self-Study Guide","Zero-Copy Async Parsers Deep Dive","10 Habits of Staff Engineers Who Never Burn Out"],"downloads_total_files":1482,"downloads_total_bytes":34896609280,"screenshot_count":684,"screenshot_bytes":1932735283,"installer_hoard_count":47,"installer_hoard_bytes":11381663334,"final_v2_shame_files":[{"name":"Resume_FINAL_v3_ACTUALLY_FINAL (2).pdf","copies_or_version":5,"size_bytes":412890},{"name":"Q3_Architecture_Diagram_v2_final_FIXED.png","copies_or_version":4,"size_bytes":2845120},{"name":"tax_receipts_2025_FINAL_v4.zip","copies_or_version":4,"size_bytes":18432000},{"name":"deck_board_review_FINAL_FINAL.pptx","copies_or_version":3,"size_bytes":14920400}],"hourly_activity":[3120,2480,1490,610,240,180,420,1190,2840,4120,4560,4290,3680,4310,4620,4190,3410,2380,1920,2490,3540,4480,4920,5140],"peak_hour":23,"late_night_visits":9842,"friday_afternoon_ratio":0.34,"roast_line":"312 work-hour job-board visits, 429 daytime shopping sprees, and 219 bookmarks you swore you'd read this weekend—your green Slack dot deserves an Oscar.","notes":["Demo dataset — run without --demo to scan your own machine locally."]},"act2_agents":{"available":true,"agents_detected":["Claude Code","Codex","OpenCode"],"sessions_scanned":386,"total_user_prompts":4812,"total_assistant_turns":6190,"total_tokens_reported":148920400,"estimated_spend_usd":428.6,"politeness_by_quarter":[{"quarter":"Q1","prompts":1040,"polite_rate_pct":74.2,"rage_rate_pct":2.1},{"quarter":"Q2","prompts":1218,"polite_rate_pct":48.6,"rage_rate_pct":9.4},{"quarter":"Q3","prompts":1294,"polite_rate_pct":21.3,"rage_rate_pct":24.8},{"quarter":"Q4","prompts":1260,"polite_rate_pct":11.8,"rage_rate_pct":37.5}],"polite_prompts":1789,"rage_prompts":930,"all_caps_prompts":164,"month_politeness_died":"July 2026","sycophancy_count":1428,"top_apology_phrase":"You're absolutely right!","longest_retry_loop":{"agent":"Claude Code","command_or_tool":"cargo test --workspace","streak":11,"session_label":"payments-migration-2am.jsonl"},"zombie_mcp_servers":[{"server_name":"playwright","config_source":"~/.claude/settings.json","estimated_tokens":6420000,"estimated_usd":19.26},{"server_name":"github","config_source":"~/.claude.json","estimated_tokens":4890000,"estimated_usd":14.67},{"server_name":"sentry","config_source":".mcp.json","estimated_tokens":2940000,"estimated_usd":8.82}],"zombie_mcp_estimated_tokens":14250000,"zombie_mcp_estimated_usd":42.75,"most_fought_over_files":[{"name":"src/auth/session.rs","count":64},{"name":"src/api/billing.ts","count":49},{"name":"Cargo.toml","count":38},{"name":"src/ui/dashboard.tsx","count":33},{"name":"migrations/004_users.sql","count":27}],"human_prompt_chars":1420000,"agent_output_chars":38940000,"top_tools":[{"name":"Read","count":4210},{"name":"Edit","count":3180},{"name":"Bash","count":2640},{"name":"Grep","count":1920},{"name":"Write","count":840}],"roast_line":"Politeness died in July 2026: you watched `cargo test --workspace` fail 11 times in a row while paying $42.75 in context rent for 3 Zombie MCP servers you never called once.","notes":[],"politeness_by_month":[{"month":"Jan","prompts":320,"polite_rate_pct":81.3,"rage_rate_pct":1.2},{"month":"Feb","prompts":340,"polite_rate_pct":74.7,"rage_rate_pct":2.0},{"month":"Mar","prompts":380,"polite_rate_pct":67.9,"rage_rate_pct":3.0},{"month":"Apr","prompts":390,"polite_rate_pct":58.2,"rage_rate_pct":6.4},{"month":"May","prompts":404,"polite_rate_pct":48.8,"rage_rate_pct":9.2},{"month":"Jun","prompts":424,"polite_rate_pct":39.6,"rage_rate_pct":12.3},{"month":"Jul","prompts":418,"polite_rate_pct":24.2,"rage_rate_pct":25.6},{"month":"Aug","prompts":436,"polite_rate_pct":21.1,"rage_rate_pct":24.1},{"month":"Sep","prompts":440,"polite_rate_pct":18.9,"rage_rate_pct":24.8},{"month":"Oct","prompts":446,"polite_rate_pct":14.3,"rage_rate_pct":33.2},{"month":"Nov","prompts":428,"polite_rate_pct":12.1,"rage_rate_pct":37.4},{"month":"Dec","prompts":386,"polite_rate_pct":8.8,"rage_rate_pct":42.5}],"sampled":false},"act3_graveyard":{"available":true,"repos_scanned":43,"total_commits_in_year":1648,"weekend_startups_abandoned":9,"abandoned_repo_names":["ai-calendar-killer","rust-notion-clone","stealth-saas-v2","local-rag-notes","micro-crm-weekend","terminal-spotify-3d"],"total_stashes":37,"oldest_stash":{"repo_name":"billing-core","message":"temp auth refactor","age_days":294,"date_str":"2026-02-19"},"low_effort_commits":418,"swear_commits":63,"late_night_commits":342,"revert_commits":29,"commit_madness_samples":["please work i have a family","wip","fix fix actual fix for real this time","why is CI red it passed on my machine","do not touch this regex or you are fired","asdfasdf"],"dead_artifact_bytes":19542101196,"total_artifact_bytes":27917287424,"heaviest_dead_repos":[{"repo_name":"rust-notion-clone","artifact_kind":"target","bytes":8912057139,"days_untouched":142},{"repo_name":"ai-calendar-killer","artifact_kind":"node_modules","bytes":5261334937,"days_untouched":188},{"repo_name":"local-rag-notes","artifact_kind":".venv","bytes":3543348019,"days_untouched":117},{"repo_name":"stealth-saas-v2","artifact_kind":"node_modules","bytes":1825361101,"days_untouched":96}],"shell_histories_scanned":["~/.zsh_history","ConsoleHost_history.txt"],"total_shell_commands":19480,"top_commands":[{"name":"git","count":4920},{"name":"cargo","count":3410},{"name":"rg","count":1890},{"name":"docker","count":1240},{"name":"pnpm","count":1110},{"name":"ssh","count":740}],"typo_hall_of_fame":[{"name":"gti","count":142},{"name":"sl","count":89},{"name":"dcoker","count":44},{"name":"crago","count":37},{"name":"pytohn","count":29}],"force_push_count":41,"rm_rf_count":186,"kill_9_count":73,"roast_line":"18.2 GB of orphaned `target/` and `node_modules/` across 9 dead weekend startups, plus a 294-day-old stash that legally qualifies for squatter's rights.","notes":[],"agent_authored_commits":517,"agent_commit_signers":[{"name":"Claude","count":342},{"name":"Codex","count":131},{"name":"Copilot","count":44}]},"act4_torture":{"available":true,"current_uptime_hours":164.5,"longest_uptime_streak_days":23.4,"total_sleep_wake_cycles":418,"unexpected_reboots_or_crashes":11,"low_battery_cliffhangers":27,"latest_lid_close_time":"03:47 AM (Oct 14)","cpu_brand":"AMD Ryzen 9 9950X 16-Core Processor","total_ram_gb":64.0,"repeated_search_amnesia":[{"name":"git undo last commit","count":19},{"name":"tar extract gz flags","count":14},{"name":"center a div css","count":11},{"name":"rust borrow checker lifetime elision","count":9},{"name":"regex match multiline","count":8},{"name":"kill process on port 3000","count":7},{"name":"crontab every 15 minutes","count":6},{"name":"convert timestamp to utc python","count":5}],"longest_rabbit_hole":{"domain":"docs.rs","consecutive_pages":47,"date_label":"Oct 14, 2026"},"wikipedia_or_docs_spirals":34,"ics_files_scanned":3,"total_meetings":618,"total_meeting_hours":412.0,"recurring_meetings":441,"friday_after_4pm_ambushes":14,"back_to_back_marathons":39,"busiest_meeting_day":"Wed, Oct 14 (8 meetings)","top_meeting_title":"Quick Sync (Never Quick)","roast_line":"Survived 412.0 hours of meetings (14 Friday 4pm ambushes) and Googled \"git undo last commit\" 19 times while refusing to reboot for 23.4 straight days.","notes":[]},"finale":{"archetype_title":"The Polite-Turned-Ferocious Prompt Commander","archetype_subtitle":"Chief AI Supervisor & Sunk-Cost Negotiator","archetype_tagline":"Started the year saying \"please\". By July 2026, it was ALL CAPS and no punctuation.","chaos_score":100,"caffeine_index":100,"badges":[{"icon":"🤖","title":"AI Couple's Counseling","detail":"Politeness flatlined in July 2026 (930 rage prompts and 1,428 agent apologies)"},{"icon":"🤝","title":"Pair Programming Pro","detail":"517 commits co-signed by coding agents (31% of your year)"},{"icon":"🪦","title":"Graveyard Curator","detail":"9 abandoned weekend projects and 18.2 GB of dormant build fossils"},{"icon":"🔥","title":"Live Dangerously","detail":"41 force-pushes, 186 rm -rf invocations and 73 kill -9 verdicts"},{"icon":"🔋","title":"Silicon Endurance","detail":"23.4-day uptime streak, 418 sleep/wake cycles and 11 crashes survived"},{"icon":"📅","title":"Calendar Gladiator","detail":"412 meeting hours, 39 back-to-back marathons and 14 Friday 4pm ambushes"}],"headline_stats":[{"label":"Work-Hour Stealth Tabs","value":"741","act":"Act I"},{"label":"Bookmark Graveyard","value":"219 unread","act":"Act I"},{"label":"Agent Prompts Sent","value":"4,812","act":"Act II"},{"label":"Est. Token Spend","value":"$429","act":"Act II"},{"label":"Dead Artifact Tax","value":"18.2 GB","act":"Act III"},{"label":"Abandoned Startups","value":"9","act":"Act III"},{"label":"Longest Uptime Streak","value":"23.4 days","act":"Act IV"},{"label":"Meeting Time Served","value":"412.0 hrs","act":"Act IV"}],"executive_roast":"19% of your 4,812 prompts were pure rage. The model apologized 1,428 times, which somehow made it worse. And you still found time for 412 hours of meetings.","archetype_emoji":"🫡","archetype_mix":[{"title":"The Polite-Turned-Ferocious Prompt Commander","emoji":"🫡","pct":18.7},{"title":"The 2 AM Vibe-Architect","emoji":"🌙","pct":18.4},{"title":"The Meeting Survivor & Tab Hoarder","emoji":"📅","pct":17.0},{"title":"The Silicon Taskmaster","emoji":"🔋","pct":16.3},{"title":"The Serial Weekend Founder","emoji":"🪦","pct":15.4},{"title":"The Corporate Phantom","emoji":"👻","pct":14.2}],"compliment":"1,648 commits this year. Whatever else happened, you shipped. You never stopped pushing the tools until they worked for you. That's not rage, that's standards.","tiers":[{"metric":"Rage","tier":"Feral","emoji":"🐺"},{"metric":"Politeness","tier":"Courteous","emoji":"🎩"},{"metric":"Spend","tier":"Power User","emoji":"⚡"},{"metric":"Night Owl","tier":"Vampire","emoji":"🧛"},{"metric":"Graveyard","tier":"Serial Starter","emoji":"🚀"},{"metric":"Uptime","tier":"Undead","emoji":"🧟"}],"hooks":[{"id":"politeness_decay","act":"act2","setup":"You started the year 81% polite to your agents. You finished at","value":"9%","value_num":8.8,"punchline":"polite. Politeness officially died in July 2026.","comparison":"A 73-point drop in one year.","score":90.0,"sensitive":false},{"id":"prompts","act":"act2","setup":"This year you sent your coding agents","value":"4,812","value_num":4812.0,"punchline":"prompts. 930 of them were angry.","comparison":"≈ 13 a day, weekends included.","score":85.9,"sensitive":false},{"id":"job_hunting","act":"act1","setup":"Job-board visits during work hours:","value":"312","value_num":312.0,"punchline":"visits, Monday to Friday, 9 to 6. Your green Slack dot stayed on.","comparison":"≈ 6 of them a week.","score":84.1,"sensitive":true},{"id":"agent_commits","act":"act3","setup":"Commits co-signed by your coding agents:","value":"517","value_num":517.0,"punchline":"commits. That's 31% of your 1,648 commits.","comparison":"≈ 10 agent-signed commits a week.","score":83.7,"sensitive":false},{"id":"meetings","act":"act4","setup":"Time served in meetings:","value":"412 hrs","value_num":412.0,"punchline":"across 618 meetings.","comparison":"≈ 10.3 full 40-hour work weeks.","score":82.6,"sensitive":true},{"id":"spend","act":"act2","setup":"Your coding agents quietly ran up an estimated","value":"$429","value_num":428.6,"punchline":"in tokens (estimated at API list prices).","comparison":"≈ 21 months of a $20/month AI subscription.","score":79.0,"sensitive":false},{"id":"rage","act":"act2","setup":"Prompts typed in pure, undiluted rage:","value":"930","value_num":930.0,"punchline":"rage prompts. That's 19% of everything you typed at a model.","comparison":"≈ 3 rage prompts a day, every day of the year.","score":77.8,"sensitive":false},{"id":"late_night_commits","act":"act3","setup":"Commits pushed between midnight and 5 AM:","value":"342","value_num":342.0,"punchline":"late-night commits. 21% of your year happened after midnight.","comparison":"≈ 7 after-midnight commits a week.","score":72.4,"sensitive":false},{"id":"abandoned","act":"act3","setup":"Weekend projects started with total conviction and abandoned within 72 hours:","value":"9","value_num":9.0,"punchline":"side projects. Rest in pieces.","comparison":"≈ one every 5.8 weeks.","score":72.2,"sensitive":false},{"id":"uptime","act":"act4","setup":"Your longest stretch without a reboot:","value":"23.4 days","value_num":23.4,"punchline":"of continuous uptime. Your laptop has slept less than you have.","comparison":"562 hours straight ≈ 40.1 nonstop New York→Tokyo flights (~14 h each).","score":71.3,"sensitive":false},{"id":"sycophancy","act":"act2","setup":"Times your agent apologized or told you you were absolutely right:","value":"1,428","value_num":1428.0,"punchline":"apologies and \"You're absolutely right!\"s.","comparison":"≈ 4 of them a day, every day of the year.","score":70.9,"sensitive":false},{"id":"dead_artifacts","act":"act3","setup":"Build artifacts rotting in repos you haven't touched in 45+ days:","value":"18.2 GB","value_num":18.2,"punchline":"of node_modules, target/ and .venv, guarding nothing.","comparison":"≈ 13,253 floppy disks (1.44 MB each).","score":69.7,"sensitive":false},{"id":"shopping","act":"act1","setup":"Shopping and delivery visits during work hours:","value":"429","value_num":429.0,"punchline":"visits. Procurement would like a word.","comparison":"≈ 8 of them a week.","score":67.4,"sensitive":true},{"id":"tokens","act":"act2","setup":"Tokens your agents chewed through:","value":"148.9M","value_num":148920400.0,"punchline":"tokens read, written and re-read on your behalf.","comparison":"≈ 191 copies of War and Peace (~780k tokens each).","score":65.2,"sensitive":false}],"hook_template":"You started {year} {polite_start_pct}% polite to your agents. You ended it at {polite_end_pct}%.","hook_vars":{"abandoned":"9","agent_commit_pct":"31","agent_commits":"517","archetype":"The Polite-Turned-Ferocious Prompt Commander","archetype_emoji":"🫡","caffeine":"100","caps_prompts":"164","chaos":"100","commits":"1,648","crashes":"11","dead_gb":"18.2","force_pushes":"41","graveyard_tier":"Serial Starter","late_night_commits":"342","late_night_pct":"21","meeting_hours":"412","night_tier":"Vampire","polite_end_pct":"9","polite_pct":"37","polite_prompts":"1,789","polite_start_pct":"81","politeness_tier":"Courteous","prompts":"4,812","prompts_per_day":"13","rage_pct":"19","rage_prompts":"930","rage_tier":"Feral","rm_rf":"186","sessions":"386","spend_tier":"Power User","spend_usd":"$429","stashes":"37","sycophancy":"1,428","tokens":"148.9M","uptime_days":"23.4","uptime_hours":"562","uptime_tier":"Undead","war_and_peace":"191","year":"2026","year_suffix":" in 2026"},"hook":"You started 2026 81% polite to your agents. You ended it at 9%.","share_caption":"I'm The Polite-Turned-Ferocious Prompt Commander 🫡 — politeness down from 81% to 9% and 4,812 prompts to my coding agents in 2026. Get your #WorkWrapped: https://github.com/jagritvats/workwrapped"},"quick_mode":false,"partial_acts":[],"share":{"schema":1,"year":2026,"archetype_title":"The Polite-Turned-Ferocious Prompt Commander","archetype_emoji":"🫡","archetype_mix":[{"title":"The Polite-Turned-Ferocious Prompt Commander","emoji":"🫡","pct":18.7},{"title":"The 2 AM Vibe-Architect","emoji":"🌙","pct":18.4},{"title":"The Meeting Survivor & Tab Hoarder","emoji":"📅","pct":17.0},{"title":"The Silicon Taskmaster","emoji":"🔋","pct":16.3},{"title":"The Serial Weekend Founder","emoji":"🪦","pct":15.4},{"title":"The Corporate Phantom","emoji":"👻","pct":14.2}],"chaos_score":100,"caffeine_index":100,"hook":"You started 2026 81% polite to your agents. You ended it at 9%.","metrics":[{"key":"prompts","label":"Prompts sent","value":4812.0,"display":"4,812 prompts"},{"key":"rage_prompts","label":"Rage prompts","value":930.0,"display":"930 prompts"},{"key":"polite_prompts","label":"Polite prompts","value":1789.0,"display":"1,789 prompts"},{"key":"sycophancy","label":"Agent apologies","value":1428.0,"display":"1,428 apologies"},{"key":"spend_usd","label":"Est. token spend","value":428.6,"display":"$429"},{"key":"tokens","label":"Tokens","value":148920400.0,"display":"148.9M tokens"},{"key":"commits","label":"Commits","value":1648.0,"display":"1,648 commits"},{"key":"agent_commit_pct","label":"Agent co-written commits","value":31.4,"display":"31%"},{"key":"late_night_commits","label":"Commits after midnight","value":342.0,"display":"342 commits"},{"key":"abandoned_startups","label":"Abandoned side projects","value":9.0,"display":"9 projects"},{"key":"dead_artifact_gb","label":"Dead build artifacts","value":18.2,"display":"18.2 GB"},{"key":"stashes","label":"Git stashes","value":37.0,"display":"37 stashes"},{"key":"uptime_days","label":"Longest uptime","value":23.4,"display":"23.4 days"},{"key":"crashes","label":"Crashes survived","value":11.0,"display":"11 crashes"},{"key":"late_night_visits","label":"Late-night page loads","value":9842.0,"display":"9,842 visits"},{"key":"meeting_hours","label":"Meeting hours","value":412.0,"display":"412.0 h"}],"tiers":[{"metric":"Rage","tier":"Feral","emoji":"🐺"},{"metric":"Politeness","tier":"Courteous","emoji":"🎩"},{"metric":"Spend","tier":"Power User","emoji":"⚡"},{"metric":"Night Owl","tier":"Vampire","emoji":"🧛"},{"metric":"Graveyard","tier":"Serial Starter","emoji":"🚀"},{"metric":"Uptime","tier":"Undead","emoji":"🧟"}],"badges":["AI Couple's Counseling","Pair Programming Pro","Graveyard Curator","Live Dangerously","Silicon Endurance","Calendar Gladiator"],"agents":["Claude Code","Codex","OpenCode"]},"links":{"repo_url":"https://github.com/jagritvats/workwrapped","install_cmd":"npx workwrapped","leaderboard_url":"https://workwrapped-leaderboard.jagritvats6.workers.dev"}}</script>
 
 <main class="app-shell">
   <section id="stage" class="stage-frame anim" data-theme="cover" aria-roledescription="story" aria-live="polite">
@@ -791,6 +835,7 @@
     </div>
 
     <div class="kbd-hint">&larr; / &rarr; navigate &bull; hold to pause &bull; Space play &bull; M music &bull; S share</div>
+    <div id="demoLine" class="demo-line" hidden><span>This is a demo &bull; Get yours: <code id="demoInstall">npx workwrapped</code></span> &bull; <a id="ossLink" class="oss-link" href="https://github.com/jagritvats/workwrapped" target="_blank" rel="noopener noreferrer">Open source on GitHub &#8599;</a></div>
   </nav>
 </main>
 
@@ -900,6 +945,9 @@
     privacy: Boolean(DATA.redacted),
     exportSafe: true,
     musicOn: false,
+    // Soundtrack preference: ON unless the user muted it (persisted). Browsers only allow audio
+    // after a user gesture, so the engine starts on the first tap/key anywhere (see armSoundtrack).
+    musicPref: LS.get(KEY_SOUND) !== "off",
     musicVolume: clamp(Number(LS.get(KEY_VOL) || 78) / 100, 0, 1),
     introDone: false,
     unwrapped: false
@@ -1297,9 +1345,9 @@
   function customTemplate() { return String(LS.get(KEY_HOOK) || ""); }
   function baseTemplate() { return String(fin().hook_template || "").trim() || fallbackTemplate(); }
 
-  function currentHook() {
+  function currentHook(skipCustom) {
     const vars = hookVars();
-    const custom = customTemplate().trim();
+    const custom = skipCustom ? "" : customTemplate().trim();
     if (custom) return { text: renderTemplate(custom, vars), html: renderTemplate(custom, vars, true), custom: true };
     const h = String(fin().hook || "").trim();
     if (h) return { text: h, html: highlightNumbers(h), custom: false };
@@ -4173,10 +4221,14 @@
   });
 
   // --- Soundtrack controls (compact icon + popover) ---
+  function audioLive() { return state.musicOn && !!soundtrack.ctx && soundtrack.ctx.state === "running"; }
   function updateMusicUi() {
-    btnMusic.classList.toggle("on", state.musicOn);
-    musicSwitch.setAttribute("aria-checked", state.musicOn ? "true" : "false");
-    btnMusic.title = "Soundtrack " + (state.musicOn ? "ON" : "OFF") + " (M)";
+    const live = audioLive();
+    const armed = state.musicPref && !live;
+    btnMusic.classList.toggle("on", live);
+    btnMusic.classList.toggle("armed", armed);
+    musicSwitch.setAttribute("aria-checked", state.musicPref ? "true" : "false");
+    btnMusic.title = armed ? "Soundtrack ON: starts with your first tap (M to mute)" : "Soundtrack " + (live ? "ON" : "OFF") + " (M)";
     musicVibeTagEl.textContent = soundtrack.getVibeLabel();
     const pct = Math.round(state.musicVolume * 100);
     volSlider.value = String(pct);
@@ -4185,17 +4237,18 @@
   function setMusic(on, opts) {
     opts = opts || {};
     on = Boolean(on);
-    if (on === state.musicOn) { updateMusicUi(); return; }
-    if (on) {
+    state.musicPref = on;
+    if (opts.persist !== false) LS.set(KEY_SOUND, on ? "on" : "off");
+    if (on && !state.musicOn) {
       soundtrack.setTheme(slides[state.slide].theme);
       soundtrack.setVolume(state.musicVolume);
-      if (!soundtrack.start()) { showToast("Web Audio isn't available in this browser"); return; }
+      if (!soundtrack.start()) { state.musicPref = false; updateMusicUi(); showToast("Web Audio isn't available in this browser"); return; }
       state.musicOn = true;
-    } else {
+      if (soundtrack.ctx) soundtrack.ctx.onstatechange = updateMusicUi;
+    } else if (!on && state.musicOn) {
       state.musicOn = false;
       soundtrack.stop();
     }
-    if (opts.persist !== false) LS.set(KEY_SOUND, on ? "on" : "off");
     updateMusicUi();
     if (opts.toast) showToast(on ? "♪ Soundtrack on — " + soundtrack.getVibeLabel() : "♪ Soundtrack muted");
   }
@@ -4204,7 +4257,7 @@
     btnMusic.setAttribute("aria-expanded", open ? "true" : "false");
   }
   btnMusic.addEventListener("click", (e) => { e.stopPropagation(); setPopover(!musicPop.classList.contains("open")); });
-  musicSwitch.addEventListener("click", (e) => { e.stopPropagation(); setMusic(!state.musicOn); });
+  musicSwitch.addEventListener("click", (e) => { e.stopPropagation(); setMusic(!state.musicPref); });
   musicPop.addEventListener("click", (e) => e.stopPropagation());
   document.addEventListener("click", () => setPopover(false));
   volSlider.addEventListener("input", () => {
@@ -4219,11 +4272,30 @@
   function unwrap(mode) {
     if (!state.introDone) finishIntro();
     state.unwrapped = true;
-    const pref = LS.get(KEY_SOUND);
-    if (mode === "sound" || (mode !== "silent" && pref !== "off")) setMusic(true);
-    else if (mode === "silent") { LS.set(KEY_SOUND, "off"); setMusic(false, { persist: false }); }
+    if (mode === "sound" || (mode !== "silent" && state.musicPref)) setMusic(true);
+    else if (mode === "silent") setMusic(false);
     if (slides.length > 1) goToSlide(1);
     play();
+  }
+
+  // --- Music on by default: the first user gesture anywhere starts the soundtrack ---
+  // (pointerup/touchend/keydown/click are what browsers count as activation; touch/pointerdown are
+  // harmless extras). Gestures that mean "mute" (unwrap without sound, the switch, M) don't start it.
+  const GESTURES = ["pointerdown", "pointerup", "touchstart", "touchend", "keydown", "click"];
+  function disarmSoundtrack() { GESTURES.forEach((t) => window.removeEventListener(t, onFirstGesture, true)); }
+  function onFirstGesture(e) {
+    if (!state.musicPref) { disarmSoundtrack(); updateMusicUi(); return; }
+    if (audioLive()) { disarmSoundtrack(); return; }
+    if (exportingAll) return;
+    const t = e.target && e.target.closest ? e.target : null;
+    if (t && t.closest('[data-action="unwrap-silent"], #musicSwitch, #ossLink')) return;
+    if (e.type === "keydown" && (e.key === "m" || e.key === "M" || e.key === "Escape" || e.metaKey || e.ctrlKey || e.altKey)) return;
+    if (!state.musicOn) setMusic(true, { persist: false });
+    else if (soundtrack.ctx && soundtrack.ctx.state !== "running") soundtrack.ctx.resume().then(updateMusicUi, () => {});
+  }
+  function armSoundtrack() {
+    if (STILL || !state.musicPref) return;
+    GESTURES.forEach((t) => window.addEventListener(t, onFirstGesture, { capture: true, passive: true }));
   }
 
   // --- Stage pointer: tap edges to navigate, swipe, press-and-hold to pause ---
@@ -4307,7 +4379,7 @@
     if (e.key === "ArrowRight") { e.preventDefault(); nextSlide(); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); prevSlide(); }
     else if (e.key === " " || e.key === "p" || e.key === "P") { e.preventDefault(); togglePlay(); }
-    else if (e.key === "m" || e.key === "M") { e.preventDefault(); setMusic(!state.musicOn, { toast: true }); }
+    else if (e.key === "m" || e.key === "M") { e.preventDefault(); setMusic(!state.musicPref, { toast: true }); }
     else if (e.key === "s" || e.key === "S") { e.preventDefault(); openShare(); }
   });
 
@@ -4408,8 +4480,8 @@
     s.addEventListener("pointerdown", (e) => e.stopPropagation());
   });
 
-  function shareCaption() {
-    const hook = currentHook();
+  function shareCaption(skipCustom) {
+    const hook = currentHook(skipCustom);
     const orig = String(fin().hook || "").trim();
     let cap = String(fin().share_caption || "").trim();
     if (cap) {
@@ -4426,6 +4498,155 @@
     return cap;
   }
 
+
+  // <ww:intents> Pure share-intent builders. Mirrored in leaderboard/src/share.js; a leaderboard
+  // unit test (test/unit/share.test.js) evaluates this block and checks both build identical URLs.
+  const INTENTS = (function () {
+    const enc = encodeURIComponent;
+    function xIntent(text, url) { return "https://x.com/intent/post?text=" + enc(text || "") + (url ? "&url=" + enc(url) : ""); }
+    function linkedinIntent(url) { return "https://www.linkedin.com/sharing/share-offsite/?url=" + enc(url || ""); }
+    function whatsappIntent(text, url) { return "https://wa.me/?text=" + enc([text, url].filter(Boolean).join("\n\n")); }
+    function buildIntent(target, text, url) {
+      if (target === "x") return xIntent(text, url);
+      if (target === "linkedin") return linkedinIntent(url);
+      if (target === "whatsapp") return whatsappIntent(text, url);
+      return "";
+    }
+    // A social post carries exactly one link (the card), so the caption's repo URL turns into the
+    // install command (or disappears when the caption already has it).
+    function socialText(caption, repo, install) {
+      const cap = String(caption || "");
+      const hasInstall = !!install && cap.indexOf(install) >= 0;
+      return cap.split("\n").map((line) => {
+        if (!repo || line.indexOf(repo) < 0) return line;
+        const l = line.split(repo).join(hasInstall ? "" : install || "");
+        return hasInstall ? l.replace(/[\s:]+$/, "") || null : l;
+      }).filter((l) => l !== null).join("\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    }
+    return { xIntent: xIntent, linkedinIntent: linkedinIntent, whatsappIntent: whatsappIntent, buildIntent: buildIntent, socialText: socialText };
+  })();
+  // </ww:intents>
+
+  const SOC_ICONS = {
+    x: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M17.8 3h3.1l-6.8 7.8L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.3-8.3L2 3h6.4l4.4 5.8zm-1.1 16.2h1.7L7.4 4.7H5.6z"/></svg>`,
+    linkedin: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M5 3.3a2.2 2.2 0 110 4.4 2.2 2.2 0 010-4.4zM3.1 9.2h3.8V21H3.1zM9.4 9.2H13v1.6h.1c.5-.9 1.7-1.9 3.6-1.9 3.8 0 4.5 2.5 4.5 5.8V21h-3.8v-5.6c0-1.3 0-3-1.9-3s-2.2 1.5-2.2 3V21H9.4z"/></svg>`,
+    whatsapp: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M12 2.2a9.8 9.8 0 00-8.4 14.9L2.2 21.8l4.8-1.3A9.8 9.8 0 1012 2.2zm0 1.8a8 8 0 11-4.2 14.8l-.3-.2-2.8.8.8-2.7-.2-.3A8 8 0 0112 4z"/><path d="M8.9 7.4c.2-.4.4-.4.6-.4h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.4 0 .6l-.5.7c-.1.2-.2.3 0 .6.6 1 1.4 1.8 2.5 2.4.3.1.4.1.6-.1l.7-.8c.2-.2.3-.2.6-.1l1.8.9c.3.1.4.2.4.4 0 .5-.1 1.2-.6 1.6-.6.5-1.4.7-2.2.5-1.5-.4-3-1.3-4.2-2.6-1-1.1-1.8-2.3-2-3.6-.1-.9.1-1.6.4-2.1z"/></svg>`,
+    instagram: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5.2"/><circle cx="12" cy="12" r="4.1"/><circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none"/></svg>`,
+    copy: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13.5a4.5 4.5 0 006.4.4l3-3a4.5 4.5 0 00-6.4-6.4l-1.6 1.6"/><path d="M14 10.5a4.5 4.5 0 00-6.4-.4l-3 3a4.5 4.5 0 006.4 6.4l1.6-1.6"/></svg>`,
+    more: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg>`
+  };
+
+  const SOCIAL = [
+    { id: "x", label: "X" },
+    { id: "linkedin", label: "LinkedIn" },
+    { id: "whatsapp", label: "WhatsApp" },
+    { id: "instagram", label: "Instagram Story" },
+    { id: "copy", label: "Copy link" }
+  ];
+  const SOCIAL_LABEL = { x: "X", linkedin: "LinkedIn", whatsapp: "WhatsApp", copy: "Copy link" };
+  function isTouch() { return !!(window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches); }
+  function canPost() { return !!LINKS.leaderboard; }
+
+  // Caption for social posts: the "Copy caption" text, except that a custom hook only goes out when
+  // every number in it comes from a {chip} (the leaderboard rule) and it isn't sensitive.
+  function socialCaption() {
+    const custom = customTemplate().trim();
+    const vars = hookVars();
+    const okCustom = !!custom && isNumberOnlyTemplate(custom, vars) && !SENSITIVE_RE.test(renderTemplate(custom, vars));
+    return INTENTS.socialText(shareCaption(!okCustom), LINKS.repo, LINKS.install);
+  }
+
+  // Synchronous copy (keeps the click's user activation for the window.open that follows).
+  function copyNow(text, okMsg) {
+    let ok = false;
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0"; ta.style.top = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { ok = document.execCommand("copy"); } catch (_) {}
+    ta.remove();
+    if (ok) { showToast(okMsg, 3600); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => showToast(okMsg, 3600), () => showToast("Couldn't copy the caption. Copy it from the Share sheet."));
+  }
+
+  // Popup placeholder opened synchronously on the Post click, pointed at the intent once the post resolves.
+  function openBlankPopup() {
+    let w = null;
+    try { w = window.open("", "_blank", "width=640,height=720"); } catch (_) { w = null; }
+    if (!w) return null;
+    try {
+      w.opener = null;
+      w.document.title = "WorkWrapped";
+      w.document.body.style.cssText = "margin:0;display:grid;place-items:center;height:100vh;background:#07080d;color:#f8fafc;font:600 15px system-ui,sans-serif";
+      w.document.body.textContent = "Posting your WorkWrapped card…";
+    } catch (_) {}
+    return w;
+  }
+
+  // Opens a social target with `link`. Returns false only when a popup was needed after an async
+  // step and none was available (the caller then shows a plain link to click).
+  function finishShare(target, link, win, afterAsync) {
+    if (target === "copy") { copyText(link, link === LINKS.repo ? "Repo link copied" : "Card link copied"); return true; }
+    const url = INTENTS.buildIntent(target, socialCaption(), link);
+    if (!url) return true;
+    if (win && !win.closed) {
+      try { win.location.replace(url); return true; } catch (_) { try { win.close(); } catch (__) {} }
+    }
+    if (isTouch()) { location.href = url; return true; }
+    if (afterAsync) return false;
+    window.open(url, "_blank", "noopener,width=640,height=720");
+    return true;
+  }
+
+  function shareTo(target) {
+    if (target === "instagram") return shareInstagram();
+    const prev = existingPost();
+    const link = prev ? prev.url : LINKS.repo;
+    if (prev || !canPost()) {
+      if (target === "linkedin") copyNow(socialCaption(), "Caption copied: paste it into your post");
+      finishShare(target, link, null, false);
+      return;
+    }
+    openPost({ target: target });
+  }
+
+  // Instagram has no web intent: share the 9:16 PNG via the OS sheet on phones; on desktops save it
+  // and show a QR so the user can carry on from their phone. Always rendered share-safe.
+  function storyCanvasSafe() {
+    return withPrivacy(true, () => {
+      const list = buildSlides(true);
+      let i = list.findIndex((x) => x.id === slides[state.slide].id);
+      if (i < 0) i = list.findIndex((x) => x.kind === "archetype");
+      if (i < 0) i = 0;
+      return drawSlideCanvas(list[i], i, list.length);
+    });
+  }
+  async function shareInstagram() {
+    const c = storyCanvasSafe();
+    if (isTouch() && typeof navigator.share === "function" && navigator.canShare) {
+      const file = new File([await canvasBlob(c)], fileName("story"), { type: "image/png" });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], text: socialCaption() });
+        return;
+      }
+    }
+    await downloadCanvas(c, fileName("story"));
+    renderIgPanel();
+  }
+  function renderIgPanel() {
+    const prev = existingPost();
+    const link = prev ? prev.url : LINKS.repo;
+    const qr = QR.dataUrl(link, 5);
+    $("shareSheet").innerHTML = `
+      <div class="sheet-head"><div class="sheet-title">Instagram Story</div><button type="button" class="sheet-close" data-close aria-label="Close">&#10005;</button></div>
+      <div class="ig-panel">
+        ${qr ? `<img src="${qr}" alt="QR code linking to ${esc(link)}" />` : ""}
+        <div><b>Saved your Story image.</b>
+          <p>Post it from your phone: send the 9:16 PNG over, or scan to open ${prev ? "your card" : "WorkWrapped"} there and share it to your Story.</p>
+          <p style="margin-top:6px;"><code>${esc(link.replace(/^https?:\/\//i, ""))}</code></p></div>
+      </div>
+      <div class="row-btns"><button type="button" class="btn" data-act="back">&larr; Back</button><button type="button" class="btn" data-act="igsave">Save image again</button></div>`;
+  }
   const SENSITIVE_RE = /job|hunt|shopping|meeting|calendar|interview/i;
   function clientShare() {
     const d2 = a2(), d3 = a3(), d4 = a4(), d1 = a1();
@@ -4548,6 +4769,11 @@
     const canNative = typeof navigator.share === "function";
     $("shareSheet").innerHTML = `
       <div class="sheet-head"><div class="sheet-title">Share your ${esc(YEAR)}</div><button type="button" class="sheet-close" data-close aria-label="Close">&#10005;</button></div>
+      <div class="soc-row" role="group" aria-label="Share to">
+        ${SOCIAL.map((x) => `<button type="button" class="soc" data-act="soc" data-soc="${x.id}" data-label="${esc(x.label)}" aria-label="${esc(x.label)}">${SOC_ICONS[x.id]}</button>`).join("")}
+        ${canNative ? `<button type="button" class="soc" data-act="native" data-soc="more" data-label="More&hellip;" aria-label="More share options">${SOC_ICONS.more}</button>` : ""}
+      </div>
+      <p class="soc-note">${socNote()}</p>
       <div class="safe-row${safe ? "" : " off"}">
         <div><b>Share-safe ${safe ? "ON" : "OFF"}</b><span>${safe ? "Names, sites, queries, meeting titles & job-hunt beats are hidden in exports." : "Exports will show real names, sites and queries. Double-check before posting."}</span></div>
         <button type="button" class="switch" role="switch" aria-checked="${safe ? "true" : "false"}" aria-label="Share-safe exports" data-act="safe"></button>
@@ -4560,9 +4786,14 @@
         <button type="button" class="action" data-act="all"><b>All slides</b><span>${n} &times; 9:16 PNG</span></button>
         <button type="button" class="action" data-act="copyimg"><b>Copy image</b><span>this slide &rarr; clipboard</span></button>
         <button type="button" class="action" data-act="caption"><b>Copy caption</b><span>with install link</span></button>
-        ${canNative ? `<button type="button" class="action" data-act="native" style="grid-column:1/-1;"><b>Share&hellip;</b><span>system share sheet</span></button>` : ""}
       </div>
       <div class="caption-box">${esc(shareCaption())}</div>`;
+  }
+  function socNote() {
+    const prev = existingPost();
+    if (prev) return "Links to your card &middot; " + esc(prev.url.replace(/^https?:\/\//i, ""));
+    if (canPost()) return "Links to an unlisted, numbers-only card (you confirm the first post)";
+    return "Links to " + esc(LINKS.short) + (DATA.is_demo ? " &middot; demo decks don't post" : "");
   }
   function openShare() {
     if (!state.introDone) finishIntro();
@@ -4614,6 +4845,13 @@
         else await navigator.share(payload);
       } else if (act === "post") {
         openPost();
+      } else if (act === "soc") {
+        await shareTo(t.getAttribute("data-soc"));
+      } else if (act === "back") {
+        renderShareSheet();
+      } else if (act === "igsave") {
+        await downloadCanvas(storyCanvasSafe(), fileName("story"));
+        showToast("Saved 1080×1920 Story image");
       }
     } catch (err) {
       exportingAll = false;
@@ -4674,9 +4912,31 @@
 
   // --- Leaderboard post ---
   const KEY_POSTS = "workwrapped:posts";
-  function savePost(rec) {
+  function loadPosts() {
     let all = [];
     try { all = JSON.parse(LS.get(KEY_POSTS) || "[]") || []; } catch (_) { all = []; }
+    return Array.isArray(all) ? all : [];
+  }
+  // Identifies "this report on this leaderboard": a 64-bit FNV-style hash of the exact share JSON.
+  function hashStr(str) {
+    let h1 = 0x811c9dc5, h2 = 0x9e3779b1;
+    for (let i = 0; i < str.length; i++) {
+      const c = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 16777619);
+      h2 = Math.imul(h2 ^ c, 2246822507);
+    }
+    return (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
+  }
+  function postKey(card) { return hashStr(LINKS.leaderboard + "|" + JSON.stringify(card)); }
+  // A previous post of this same report (reused by the social buttons instead of re-posting).
+  function existingPost() {
+    if (!canPost()) return null;
+    const key = postKey(sharePayload());
+    const hits = loadPosts().filter((r) => r && r.hash === key && safeHttpUrl(r.url));
+    return hits.length ? hits[hits.length - 1] : null;
+  }
+  function savePost(rec) {
+    let all = loadPosts();
     all = all.filter((r) => r && r.id !== rec.id);
     all.push(rec);
     LS.set(KEY_POSTS, JSON.stringify(all.slice(-20)));
@@ -4699,18 +4959,42 @@
     } catch (err) { console.error("link card render failed", err); return null; }
   }
 
-  function openPost() {
+  // opts.target (x | linkedin | whatsapp | copy): after a successful post, continue straight to it.
+  function openPost(opts) {
     if (!LINKS.leaderboard) return;
+    const cont = opts && opts.target ? opts.target : "";
+    const contLabel = SOCIAL_LABEL[cont] || "";
     const card = sharePayload();
+    const key = postKey(card);
     $("postSheet").innerHTML = `
-      <div class="sheet-head"><div class="sheet-title">Post to leaderboard</div><button type="button" class="sheet-close" data-close aria-label="Close">&#10005;</button></div>
+      <div class="sheet-head"><div class="sheet-title">${cont ? "Post your card, then share" : "Post to leaderboard"}</div><button type="button" class="sheet-close" data-close aria-label="Close">&#10005;</button></div>
+      ${cont ? `<p class="note" style="color:#fff;">Your ${esc(contLabel === "Copy link" ? "link" : contLabel + " post")} will link to an unlisted card with the numbers below. One-time: later shares reuse it.</p>` : ""}
       <p class="note">This is the <b>exact</b> JSON that will be sent to <span style="font-family:var(--font-mono);color:#fff;">${esc(LINKS.leaderboard.replace(/^https?:\/\//, ""))}</span>. Numbers and fixed labels only: no names, paths, repos, sites, queries, meetings or job-hunt data.</p>
       <pre class="json-box">${esc(JSON.stringify(card, null, 2))}</pre>
       <label class="check-row"><input type="checkbox" id="postImg" checked /> attach a 1200&times;630 share-safe preview image</label>
-      <div class="row-btns"><button type="button" class="btn go" id="postSend">Post (unlisted link)</button><button type="button" class="btn" data-close>Cancel</button></div>
+      <div class="row-btns"><button type="button" class="btn go" id="postSend">${cont ? "Post &amp; open " + esc(contLabel === "Copy link" ? "link" : contLabel) : "Post (unlisted link)"}</button>${cont ? `<button type="button" class="btn" id="postSkip">Share without posting</button>` : ""}<button type="button" class="btn" data-close>Cancel</button></div>
       <div id="postResult"></div>`;
     const send = $("postSend");
+    const skip = $("postSkip");
+    // Continue to the chosen target; if a popup can't be opened any more, offer a plain link.
+    const proceed = (link, win, out) => {
+      if (finishShare(cont, link, win, true)) return;
+      const url = INTENTS.buildIntent(cont, socialCaption(), link);
+      out.insertAdjacentHTML("beforeend", `<p class="note" style="margin-top:10px;"><a class="btn go" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Continue to ${esc(contLabel)} &rarr;</a></p>`);
+    };
+    if (skip) skip.addEventListener("click", () => {
+      if (cont === "linkedin") copyNow(socialCaption(), "Caption copied: paste it into your post");
+      closeSheets();
+      finishShare(cont, LINKS.repo, null, false);
+    });
     send.addEventListener("click", async () => {
+      // Synchronous part of the click: copy the LinkedIn caption, open the popup placeholder.
+      let win = null;
+      if (cont && cont !== "copy") {
+        if (cont === "linkedin") copyNow(socialCaption(), "Caption copied: paste it into your post");
+        if (!isTouch()) win = openBlankPopup();
+      }
+      if (skip) skip.style.display = "none";
       send.disabled = true;
       send.textContent = "Posting…";
       const out = $("postResult");
@@ -4733,7 +5017,7 @@
         const url = safeHttpUrl(data && data.url);
         if (!url) throw { kind: "http", status: res.status, msg: "the server answered without a link" };
         const claim = safeHttpUrl(data.claim_url);
-        if (data.id && data.delete_token) savePost({ id: String(data.id), delete_token: String(data.delete_token), url: url, at: Date.now() });
+        if (data.id && data.delete_token) savePost({ id: String(data.id), delete_token: String(data.delete_token), url: url, at: Date.now(), hash: key });
         send.style.display = "none";
         $("postSheet").querySelectorAll(".row-btns [data-close]").forEach((b) => { b.textContent = "Done"; });
         out.innerHTML = `
@@ -4742,6 +5026,7 @@
           ${claim ? `<a class="quiet-a" href="${esc(claim)}" target="_blank" rel="noopener noreferrer">Put it on the public board with GitHub &rarr;</a><br/>` : ""}
           ${data.id && data.delete_token ? `<button type="button" class="quiet-link" id="postDelete" style="margin-top:10px;">remove this card</button>` : ""}`;
         $("postCopy").addEventListener("click", () => copyText(url, "Link copied"));
+        if (cont) proceed(url, win, out);
         const del = $("postDelete");
         if (del) del.addEventListener("click", async () => {
           del.disabled = true;
@@ -4767,6 +5052,10 @@
         else if (err && err.kind === "http") msg = "The leaderboard said no (HTTP " + err.status + ")" + (err.msg ? ": " + String(err.msg).slice(0, 160) : "") + ".";
         else msg = "Couldn't reach the leaderboard. You might be offline or it might be down. Nothing was sent.";
         out.innerHTML = `<p class="err">${esc(msg)}</p>`;
+        if (cont) {
+          out.insertAdjacentHTML("beforeend", `<p class="note" style="margin-top:6px;">Shared the ${esc(LINKS.short)} link instead.</p>`);
+          proceed(LINKS.repo, win, out);
+        }
       } finally {
         clearTimeout(to);
       }
@@ -4778,7 +5067,13 @@
   // BOOT
   // =========================================================================
 
+  if (DATA.is_demo) {
+    $("ossLink").href = LINKS.repo;
+    $("demoInstall").textContent = LINKS.install;
+    $("demoLine").hidden = false;
+  }
   updateMusicUi();
+  armSoundtrack();
   buildChrome();
   syncControlsHeight();
   const deep = slideFromHash();

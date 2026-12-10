@@ -202,7 +202,7 @@ export function homePage({ year, years, boards, dist, origin, nonce }) {
   const body = html`${topbar(yearForm)}
 <main id="main" class="wrap">
   <div class="getstrip">
-    <span class="gs-lead">Get yours in 10s<span class="gs-x">, 100% local</span>:</span>
+    <span class="gs-lead">Get yours<span class="gs-x"> in 10s, 100% local</span>:</span>
     <span class="gs-cmd"><code id="strip-cmd">${PROJECT.installCmd}</code><button type="button" class="copy" data-copy="#strip-cmd" aria-label="Copy install command">Copy</button></span>
     <a class="gs-demo" href="/demo/">demo &rarr;</a>
   </div>

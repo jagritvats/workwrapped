@@ -760,13 +760,13 @@ mod term {
             unsafe {
                 extern "C" {
                     fn signal(sig: i32, handler: extern "C" fn(i32)) -> usize;
-                    fn write(fd: i32, buf: *const u8, n: usize) -> isize;
+                    fn write(fd: i32, buf: *const std::ffi::c_void, n: usize) -> isize;
                     fn _exit(code: i32) -> !;
                 }
                 extern "C" fn handler(sig: i32) {
                     unsafe {
                         if CURSOR_HIDDEN.load(Ordering::SeqCst) {
-                            write(2, SHOW_CURSOR.as_ptr(), SHOW_CURSOR.len());
+                            write(2, SHOW_CURSOR.as_ptr().cast(), SHOW_CURSOR.len());
                         }
                         _exit(128 + sig);
                     }

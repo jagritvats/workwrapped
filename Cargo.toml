@@ -7,7 +7,6 @@ license = "MIT"
 readme = "README.md"
 authors = ["Jagrit Vats"]
 repository = "https://github.com/jagritvats/workwrapped"
-homepage = "https://github.com/jagritvats/workwrapped"
 keywords = ["wrapped", "year-in-review", "developer", "claude-code", "cli"]
 categories = ["command-line-utilities"]
 

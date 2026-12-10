@@ -90,6 +90,7 @@ ${p.head ?? ""}
 <body class="${p.bodyClass ?? ""}">
 <a class="skip" href="#main">Skip to content</a>
 ${p.body}
+${siteFooter()}
 <script nonce="${p.nonce}">${raw(CLIENT_JS)}</script>
 </body>
 </html>`.s;
@@ -98,8 +99,17 @@ ${p.body}
 export function topbar(right = raw("")) {
   return html`<header class="topbar">
   <a class="brand" href="/" aria-label="${PROJECT.name} leaderboard home"><span class="brand-mark" aria-hidden="true">W</span><span>Work<b>Wrapped</b></span></a>
-  <div class="topbar-right">${right}</div>
+  <div class="topbar-right">${right}<a class="gh-link" href="${PROJECT.repoUrl}" rel="noopener" aria-label="${PROJECT.name} on GitHub (open source)" title="Open source on GitHub">${raw(GH_ICON)}</a></div>
 </header>`;
+}
+
+const GH_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M12 2a10 10 0 00-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 015 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.69-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0012 2z"/></svg>';
+
+/** Small persistent trust footer on every page. */
+export function siteFooter() {
+  const host = PROJECT.repoUrl.replace(/^https?:\/\//, "");
+  return html`<footer class="site-foot"><a href="${PROJECT.repoUrl}" rel="noopener">${raw(GH_ICON)}<span>Open source &middot; 100% local &middot; ${host}</span></a></footer>`;
 }
 
 export function ctaBlock() {
@@ -129,7 +139,7 @@ a{color:var(--accent)}
 .skip{position:absolute;left:-999px;top:8px;background:var(--accent);color:#000;padding:8px 12px;border-radius:8px;z-index:9}
 .skip:focus{left:8px}
 .muted{color:var(--muted)}.dim{color:var(--dim)}
-.wrap{max-width:980px;margin:0 auto;padding:0 20px 64px}
+.wrap{max-width:980px;margin:0 auto;padding:0 20px 40px}
 .topbar{max-width:980px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px}
 .brand{display:flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;font-weight:600;letter-spacing:.01em}
 .brand b{color:var(--accent)}
@@ -137,16 +147,23 @@ a{color:var(--accent)}
 .topbar-right{display:flex;align-items:center;gap:10px}
 .pill-link{color:var(--text);text-decoration:none;border:1px solid var(--border);padding:7px 14px;border-radius:999px;font-size:14px;background:var(--panel)}
 .pill-link:hover{border-color:var(--accent)}
+.gh-link{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1px solid var(--border);background:var(--panel);color:var(--muted)}
+.gh-link svg{width:18px;height:18px}
+.gh-link:hover{color:var(--text);border-color:var(--accent)}
+.site-foot{max-width:980px;margin:0 auto;padding:18px 20px calc(22px + env(safe-area-inset-bottom));text-align:center;border-top:1px solid rgba(255,255,255,.06)}
+.site-foot a{color:var(--dim);font-size:12.5px;line-height:1.6;text-decoration:none}
+.site-foot a:hover{color:var(--text)}
+.site-foot svg{width:15px;height:15px;vertical-align:-3px;margin-right:7px}
 .kicker{font:700 12px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
 h1,h2,h3{margin:0}
 .display{font-family:var(--display);font-weight:900;letter-spacing:-.02em;line-height:.98}
 
 /* ---------- Home ---------- */
-.getstrip{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:0 0 4px;padding:5px 6px 5px 14px;border:1px solid var(--border);border-radius:16px;background:var(--panel);font-size:14px;color:var(--muted)}
+.getstrip{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:0 0 4px;padding:4px 5px 4px 14px;border:1px solid var(--border);border-radius:16px;background:var(--panel);font-size:14px;color:var(--muted)}
 .gs-lead{white-space:nowrap}
-.gs-cmd{display:inline-flex;align-items:center;gap:6px;background:#000;border:1px solid var(--border);border-radius:10px;padding:3px 3px 3px 10px}
+.gs-cmd{display:inline-flex;align-items:center;gap:6px;background:#000;border:1px solid var(--border);border-radius:10px;padding:2px 2px 2px 10px}
 .gs-cmd code{font:13px/1 var(--mono);color:var(--accent);white-space:nowrap}
-.gs-cmd .copy{padding:6px 10px;font-size:12px;border-radius:7px}
+.gs-cmd .copy{padding:5px 10px;font-size:12px;border-radius:8px}
 .gs-demo{font-weight:600;text-decoration:none;white-space:nowrap;margin-left:auto;padding-right:8px}
 .hero{padding:14px 0 4px}
 .hero h1{font-size:clamp(32px,7vw,64px);margin:8px 0 8px}
@@ -263,7 +280,8 @@ background:linear-gradient(-45deg,transparent 10px,#f4f1e8 0) 0 0/20px 14px repe
  .av{width:38px;height:38px}.rank{font-size:18px}.row.top1 .rank{font-size:22px}
  .receipt{padding:24px 18px 20px}.r-emoji{font-size:92px}.r-big b{font-size:32px}
  .topbar .brand span:last-child{display:none}
- .getstrip{font-size:13px;gap:6px 8px;padding-left:12px}.gs-x{display:none}.gs-demo{padding-right:4px}
+ .getstrip{flex-wrap:nowrap;font-size:13px;gap:8px;padding-left:12px}.gs-x{display:none}.gs-demo{padding-right:4px}
+ .gs-lead{min-width:0;overflow:hidden;text-overflow:ellipsis}.gs-cmd{flex:none}.gs-cmd code{font-size:12px}
  .soc-row{gap:8px}.soc{width:44px;height:44px}.soc svg{width:19px;height:19px}
 }
 @media (min-width:760px){.tabs{flex-wrap:wrap;overflow:visible}}

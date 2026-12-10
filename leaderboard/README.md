@@ -237,7 +237,7 @@ The deck's "Post to leaderboard" button only appears when the CLI knows the URL 
 `src/links.rs`). You can set it at build time:
 
 ```sh
-WORKWRAPPED_LEADERBOARD_URL=https://workwrapped-leaderboard.<you>.workers.dev cargo build --release
+WORKWRAPPED_LEADERBOARD_URL=https://workwrapped.crossroom.dev cargo build --release
 ```
 
 or at runtime with the same variable:

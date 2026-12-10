@@ -511,10 +511,7 @@ impl GitUserIdentity {
             return true;
         }
         let name = author_name.trim().to_lowercase();
-        if !name.is_empty() && self.names.contains(&name) {
-            return true;
-        }
-        false
+        !name.is_empty() && self.names.contains(&name)
     }
 }
 

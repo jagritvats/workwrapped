@@ -1619,10 +1619,7 @@ pub(crate) fn extract_search_query(url: &str) -> Option<String> {
     }
 
     let (_, after_scheme) = url.trim().split_once("://")?;
-    let path_and_query = match after_scheme.find(['/', '?']) {
-        Some(idx) => &after_scheme[idx..],
-        None => return None,
-    };
+    let path_and_query = &after_scheme[after_scheme.find(['/', '?'])?..];
     let no_fragment = path_and_query.split('#').next().unwrap_or(path_and_query);
     let (path, query) = no_fragment.split_once('?')?;
     let path_lower = path.to_ascii_lowercase();
