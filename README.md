@@ -1,6 +1,12 @@
 # workwrapped
 
+[![npm](https://img.shields.io/npm/v/workwrapped?logo=npm&color=cb3837)](https://www.npmjs.com/package/workwrapped)
+[![GitHub release](https://img.shields.io/github/v/release/jagritvats/workwrapped?logo=github)](https://github.com/jagritvats/workwrapped/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 **Your developer year, wrapped. In about 10 seconds. 100% on your machine.**
+
+[npm](https://www.npmjs.com/package/workwrapped) · [Leaderboard](https://wrapped.crossroom.dev) · [Demo deck](https://wrapped.crossroom.dev/demo/) · [Releases](https://github.com/jagritvats/workwrapped/releases/latest)
 
 Spotify Wrapped, but for the stuff you actually did all year: the prompts you yelled at your coding agents, the weekend startups you abandoned, the 3 AM commits, the job boards you browsed on company time, and the uptime streak your laptop is still recovering from. You get a terminal recap and a single-file HTML story deck you can screenshot and share.
 
@@ -25,7 +31,7 @@ Nothing leaves your machine. No account, no daemon, no telemetry.
 
 ## Install
 
-No install needed if you have Node.js 16+:
+No install needed if you have Node.js 16+ ([workwrapped on npm](https://www.npmjs.com/package/workwrapped)):
 
 ```sh
 npx workwrapped
