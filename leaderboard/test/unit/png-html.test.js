@@ -88,6 +88,20 @@ test("card page escapes payload text and renders contract fields", () => {
   assert.ok(!html.includes('name="robots"'));
 });
 
+test("card page leads with an install strip and carries a hidden sticky install bar", () => {
+  const sample = JSON.parse(readFileSync(new URL("../sample-share.json", import.meta.url), "utf8"));
+  const card = validateCard(sample).card;
+  const row = { id: "abcdefghijkm", gh_id: null, gh_login: null, gh_avatar: null, listed: 0 };
+  const out = cardPage({ row, card, origin: "https://ww.example", nonce: "N", justClaimed: false });
+  const strip = out.indexOf('class="getstrip"');
+  assert.ok(strip > 0 && strip < out.indexOf('class="receipt"'), "strip sits above the receipt");
+  assert.ok(out.includes('data-copy="#strip-cmd"') && out.includes('href="/demo/"'));
+  assert.match(out, /<aside class="stickycta" id="stickycta"[^>]*hidden>/);
+  assert.ok(out.includes("Beat chaos <b>87</b>?") && out.includes('data-copy="#sticky-cmd"'));
+  assert.ok(out.includes("No Node?") && out.includes("github.com/jagritvats/workwrapped#install"));
+  assert.ok(out.includes("getElementById('stickycta')") && out.includes("IntersectionObserver"));
+});
+
 // The audit's adversarial payload, both as a fresh POST body and as a card stored under the
 // old (free-text) rules: nothing of it may reach the HTML, OG/Twitter meta or share caption.
 const ADVERSARIAL = ["ACME", "acme", "Jane Doe", "Globex", "/home/jagri", "acme-payroll", "03:47", "2026-03-04", "Employer", "🇺🇸"];

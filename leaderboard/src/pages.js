@@ -2,7 +2,7 @@
 // Server-rendered pages. Every dynamic value goes through html`` (auto-escaped).
 
 import { ARCHETYPE_BY_TITLE, BADGE_BY_TITLE, CATEGORIES, GITHUB_AVATAR_PREFIX, PROJECT } from "./config.js";
-import { ctaBlock, html, page, raw, topbar } from "./html.js";
+import { ctaBlock, getStrip, html, page, raw, stickyCta, topbar } from "./html.js";
 import { UNCLAIMED_TTL_DAYS } from "./limits.js";
 import { ICONS, buildIntent, cardCaption } from "./share.js";
 
@@ -79,6 +79,7 @@ ${claimed && row.listed ? "" : raw('<meta name="robots" content="noindex">')}
 
   const body = html`${topbar(html`<a class="pill-link" href="/?year=${card.year}">Leaderboard &rarr;</a>`)}
 <main id="main" class="wrap card-page">
+  ${getStrip(html`<span class="gs-x">What's <em>your</em> archetype? Find out in 10s:</span><span class="gs-m">What's <em>yours</em>?</span>`)}
   ${justClaimed && claimed ? html`<p class="toast" role="status">You're on the ${card.year} board, @${row.gh_login}. 🎉</p>` : ""}
   <article class="receipt" aria-labelledby="arch-title">
     <header class="r-head">
@@ -117,7 +118,8 @@ ${claimed && row.listed ? "" : raw('<meta name="robots" content="noindex">')}
         : html`<p class="soc-sub">Cards not claimed with GitHub or put on the board are removed ${UNCLAIMED_TTL_DAYS} days after they're shared.</p>`
   }
   ${ctaBlock()}
-</main>`;
+</main>
+${stickyCta(html`Beat chaos <b>${card.chaos_score}</b>?<span class="gs-x"> Run yours:</span>`)}`;
 
   return page({ title, nonce, head, body });
 }
@@ -261,11 +263,7 @@ export function homePage({ year, years, boards, stats, verifiedOnly = false, ori
 
   const body = html`${topbar(yearForm)}
 <main id="main" class="wrap">
-  <div class="getstrip">
-    <span class="gs-lead">Get yours<span class="gs-x"> in 10s, 100% local</span>:</span>
-    <span class="gs-cmd"><code id="strip-cmd">${PROJECT.installCmd}</code><button type="button" class="copy" data-copy="#strip-cmd" aria-label="Copy install command">Copy</button></span>
-    <a class="gs-demo" href="/demo/">demo &rarr;</a>
-  </div>
+  ${getStrip(html`Get yours<span class="gs-x"> in 10s, 100% local</span>:`)}
   <section class="hero">
     <p class="kicker">Developer year in review &middot; ${year}</p>
     <h1 class="display">Who had the most <em>chaotic</em> ${year}?</h1>
@@ -277,7 +275,8 @@ export function homePage({ year, years, boards, stats, verifiedOnly = false, ori
   ${whosWho(st, year)}
   ${ctaBlock()}
   <p class="foot">Stats are computed locally by the ${PROJECT.name} CLI and self-reported. For fun, not for HR.</p>
-</main>`;
+</main>
+${stickyCta(html`Your ${year}, wrapped<span class="gs-x"> in 10s</span>:`)}`;
 
   return page({ title, nonce, head, body });
 }

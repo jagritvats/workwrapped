@@ -120,8 +120,34 @@ export function ctaBlock() {
     <code id="install-cmd">${PROJECT.installCmd}</code>
     <button type="button" class="copy" data-copy="#install-cmd">Copy</button>
   </div>
+  <p class="install-note dim">Paste it into any terminal: macOS, Linux, Windows or WSL (Node 16+). No Node? <a href="${PROJECT.repoUrl}#install" rel="noopener">One-line installer</a>.</p>
   <div><a class="repo" href="/demo/">See a demo deck &rarr;</a> &nbsp;&middot;&nbsp; <a class="repo" href="${PROJECT.repoUrl}" rel="noopener">View on GitHub &rarr;</a></div>
 </section>`;
+}
+
+/**
+ * Slim "get yours" strip for the top of a page: lead text, install command + Copy, demo link.
+ * @param {ReturnType<typeof html>} lead
+ */
+export function getStrip(lead) {
+  return html`<div class="getstrip">
+    <span class="gs-lead">${lead}</span>
+    <span class="gs-cmd"><code id="strip-cmd">${PROJECT.installCmd}</code><button type="button" class="copy" data-copy="#strip-cmd" aria-label="Copy install command">Copy</button></span>
+    <a class="gs-demo" href="/demo/">demo &rarr;</a>
+  </div>`;
+}
+
+/**
+ * Floating install bar. Rendered hidden; the client script shows it once the visitor has scrolled
+ * and neither the top strip nor the bottom CTA is on screen. Dismissal lasts for the tab session.
+ * @param {ReturnType<typeof html>} lead
+ */
+export function stickyCta(lead) {
+  return html`<aside class="stickycta" id="stickycta" aria-label="Get your own ${PROJECT.name}" hidden>
+  <span class="sc-lead">${lead}</span>
+  <span class="gs-cmd"><code id="sticky-cmd">${PROJECT.installCmd}</code><button type="button" class="copy" data-copy="#sticky-cmd" aria-label="Copy install command">Copy</button></span>
+  <button type="button" class="sc-x" aria-label="Dismiss">&times;</button>
+</aside>`;
 }
 
 const CSS = String.raw`
@@ -292,6 +318,17 @@ background:linear-gradient(-45deg,transparent 10px,#f4f1e8 0) 0 0/20px 14px repe
 .install{display:flex;align-items:center;gap:8px;background:#000;border:1px solid var(--border);border-radius:14px;padding:8px 8px 8px 14px;text-align:left}
 .install code{flex:1;font:13px/1.45 var(--mono);color:var(--accent);overflow-wrap:anywhere}
 .install code::before{content:"$ ";color:var(--dim)}
+.cta p.install-note{margin:10px auto 14px;font-size:13px}
+.card-page .getstrip{width:100%;max-width:560px;margin:0 auto 14px}
+.gs-lead em{font-style:normal;color:var(--accent);font-weight:700}
+.gs-m{display:none}
+.stickycta{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:10px;
+max-width:calc(100% - 20px);padding:6px 4px 6px 16px;border:1px solid rgba(163,255,18,.4);border-radius:16px;background:rgba(10,12,18,.94);
+-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 14px 44px rgba(0,0,0,.6),0 0 0 4px rgba(163,255,18,.06);font-size:14px;white-space:nowrap;animation:scIn .25s ease-out}
+.stickycta[hidden]{display:none}
+.sc-lead{font-weight:600;overflow:hidden;text-overflow:ellipsis;min-width:0}.sc-lead b{color:var(--accent)}
+.sc-x{flex:none;border:0;background:none;color:var(--dim);font-size:22px;line-height:1;padding:2px 8px;cursor:pointer}.sc-x:hover{color:var(--text)}
+@keyframes scIn{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
 .copy{flex:none;border:0;border-radius:10px;background:var(--panel2);color:var(--text);font:600 13px var(--sans);padding:8px 12px;cursor:pointer}
 .copy:hover{background:var(--accent);color:#000}
 .repo{display:inline-block;margin-top:14px;font-weight:600;text-decoration:none}
@@ -319,6 +356,8 @@ background:linear-gradient(-45deg,transparent 10px,#f4f1e8 0) 0 0/20px 14px repe
  .topbar .brand span:last-child{display:none}
  .getstrip{flex-wrap:nowrap;font-size:13px;gap:8px;padding-left:12px}.gs-x{display:none}.gs-demo{padding-right:4px}
  .gs-lead{min-width:0;overflow:hidden;text-overflow:ellipsis}.gs-cmd{flex:none}.gs-cmd code{font-size:12px}
+ .gs-m{display:inline}
+ .stickycta{font-size:13px;gap:8px;padding-left:12px;width:calc(100% - 20px);justify-content:space-between}
  .soc-row{gap:8px}.soc{width:44px;height:44px}.soc svg{width:19px;height:19px}
  .statline{font-size:13px}.vfilter{font-size:12.5px}.vfilter a{padding:4px 10px}
  .av.anon{font-size:18px}
@@ -350,6 +389,18 @@ document.documentElement.classList.add("js");
       if(b.classList.contains('soc')){b.classList.add('done');tip('Link copied');setTimeout(function(){b.classList.remove('done');},1400);return;}
       var o=b.textContent;b.textContent='Copied!';setTimeout(function(){b.textContent=o;},1400);
     },function(){if(b.classList.contains('soc'))tip('Copy failed. Long-press the address bar to copy the link.');});});});
+  // Floating install bar: only after a scroll, and never while the strip or the bottom CTA is visible.
+  var sc=document.getElementById('stickycta');
+  if(sc&&window.IntersectionObserver){
+    var inView=[],past=false,off=false;try{off=sessionStorage.getItem('ww-sc')==='off';}catch(_){}
+    var upd=function(){sc.hidden=off||!past||inView.length>0;};
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){var i=inView.indexOf(e.target);
+      if(e.isIntersecting&&i<0)inView.push(e.target);else if(!e.isIntersecting&&i>=0)inView.splice(i,1);});upd();});
+    [].slice.call(document.querySelectorAll('.getstrip,.cta')).forEach(function(el){io.observe(el);});
+    var watchScroll=function(){var p=(window.scrollY||0)>320;if(p!==past){past=p;upd();}};
+    window.addEventListener('scroll',watchScroll,{passive:true});watchScroll();
+    sc.querySelector('.sc-x').addEventListener('click',function(){off=true;try{sessionStorage.setItem('ww-sc','off');}catch(_){}upd();});
+  }
   var shareUrl=location.origin+location.pathname;
   var sh=document.getElementById('native-share');
   if(sh&&navigator.share){sh.hidden=false;sh.addEventListener('click',function(){navigator.share({title:document.title,url:shareUrl}).catch(function(){});});}
