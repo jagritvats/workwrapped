@@ -205,6 +205,20 @@
     padding: 6px 18px 16px;
     overflow: hidden;
   }
+  /* In-frame brand stamp: a row of its own under the slide (never over content), so a screenshot
+     of the card carries the install command and the site. Fixed text only, no report data. */
+  .stage-stamp {
+    position: relative; z-index: 6; flex: none;
+    display: flex; justify-content: center; align-items: baseline; gap: 7px; min-width: 0;
+    margin-top: -8px; padding: 0 16px 9px;
+    font-family: var(--font-mono); font-size: 9.5px; line-height: 1.3; letter-spacing: 0.04em;
+    color: rgba(248, 250, 252, 0.4); white-space: nowrap; pointer-events: none;
+  }
+  .stage-stamp b { font-weight: 700; color: rgba(248, 250, 252, 0.62); }
+  .stage-stamp i { font-style: normal; color: color-mix(in srgb, var(--accent) 55%, rgba(248, 250, 252, 0.5)); }
+  .stage-stamp b, .stage-stamp i { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .stage-stamp span { flex: none; }
+  .stage-stamp[hidden] { display: none; }
   .slide-fit { flex: 1 0 auto; display: flex; flex-direction: column; width: 100%; transform-origin: top left; }
   .slide-inner {
     position: relative;
@@ -472,6 +486,27 @@
     max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
   }
   .tier-chip b { color: #fff; }
+
+  /* End-of-deck leaderboard CTA (receipt; a smaller one on the archetype slide) */
+  .board-cta { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+  .board-cta .quiet-link { align-self: center; font-size: 11px; }
+  .board-btn {
+    appearance: none; border: 0; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; padding: 13px 16px; border-radius: 16px;
+    background: linear-gradient(135deg, #fde047, #fbbf24 50%, #f59e0b);
+    color: #1c1302; font-family: var(--font-display); font-size: 15.5px; font-weight: 900; letter-spacing: 0.01em;
+    box-shadow: 0 12px 34px -12px rgba(251, 191, 36, 0.75), inset 0 1px 0 rgba(255,255,255,0.55);
+  }
+  .board-btn:hover { filter: brightness(1.06); }
+  .board-btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  .board-btn.mini {
+    width: auto; align-self: center; padding: 7px 14px; border-radius: 999px; gap: 6px;
+    background: rgba(251, 191, 36, 0.16); border: 1px solid rgba(251, 191, 36, 0.6);
+    color: #fef3c7; font-family: var(--font-sans); font-size: 12px; font-weight: 800; box-shadow: none;
+  }
+  .board-btn.mini:hover { background: rgba(251, 191, 36, 0.26); filter: none; }
+  .stage-frame.anim .board-btn.mini { animation: beatIn 0.6s var(--ease-out) 2s both; }
 
   .badge-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
   .award-badge { background: rgba(10, 8, 2, 0.55); border: 1px solid rgba(251, 191, 36, 0.28); border-radius: 13px; padding: 9px 10px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -906,6 +941,8 @@
       <div id="slideFit" class="slide-fit"><div id="slideRoot" class="slide-inner"></div></div>
     </div>
 
+    <div id="stageStamp" class="stage-stamp" hidden></div>
+
     <div id="intro" class="intro" aria-hidden="true">
       <div id="introTerm" class="intro-term"></div>
       <div class="intro-title"><div class="t1">WORKWRAPPED</div><div class="t2" id="introYear">2026</div></div>
@@ -1019,11 +1056,19 @@
     const q = PARAMS.get("leaderboard");
     const devHost = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(String(location.hostname || ""));
     if (q && okUrl(q) && (DATA.is_demo || devHost)) lb = q.trim();
+    // The public site (install strip, demo, board) for QR codes and the in-frame stamp: the
+    // configured leaderboard origin even in demo decks (which don't post), else the repo.
+    const board = okUrl(l.leaderboard_url) ? String(l.leaderboard_url).trim().replace(/\/+$/, "") : "";
+    const site = board || repo;
+    const bare = (u) => u.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
     return {
       repo: repo,
       install: install,
       leaderboard: lb.replace(/\/+$/, ""),
-      short: repo.replace(/^https?:\/\//i, "").replace(/\/+$/, "")
+      short: bare(repo),
+      board: board,
+      site: site,
+      siteShort: bare(site)
     };
   })();
 
@@ -2330,7 +2375,8 @@
             <div class="mix-row"><span>${esc(m.emoji || "•")}</span><span class="mix-name">${esc(m.title)}</span><span class="mix-pct">${Math.round(num(m.pct))}%</span>
             <div class="bar-track mix-bar"><div class="bar-fill" style="width:${Math.max(4, (num(m.pct) / maxPct) * 100)}%;animation-delay:${1200 + i * 120}ms;"></div></div></div>`).join("")}
         </div>` : ""}
-      ${tiers.length ? `<div class="tier-wrap">${tiers.map((t) => `<span class="tier-chip">${esc(t.emoji || "")} ${esc(t.metric || "")}${t.metric ? ":" : ""} <b>${esc(t.tier)}</b></span>`).join("")}</div>` : ""}`;
+      ${tiers.length ? `<div class="tier-wrap">${tiers.map((t) => `<span class="tier-chip">${esc(t.emoji || "")} ${esc(t.metric || "")}${t.metric ? ":" : ""} <b>${esc(t.tier)}</b></span>`).join("")}</div>` : ""}
+      ${boardCtaOn() ? `<button type="button" class="board-btn mini" data-action="board">&#127942; Put me on the board</button>` : ""}`;
   }
 
   function verdictHTML() {
@@ -2352,7 +2398,7 @@
     const host = maskValue(DATA.host_name || "LOCALHOST", "host", 0).toUpperCase();
     const chaos = clamp(num(f.chaos_score), 0, 100);
     const caff = clamp(num(f.caffeine_index), 0, 100);
-    const qr = QR.dataUrl(LINKS.repo, 4);
+    const qr = QR.dataUrl(LINKS.site, 4);
     return `
       <div class="receipt-paper">
         <div class="receipt-head">
@@ -2367,12 +2413,15 @@
         }).join("")}</div>
         ${chaos || caff ? `<div class="receipt-totals"><span>CHAOS ${chaos}/100</span><span>CAFFEINE ${caff}/100</span></div>` : ""}
         <div class="receipt-qr">
-          ${qr ? `<img src="${qr}" alt="QR code linking to ${esc(LINKS.short)}" />` : ""}
-          <div class="receipt-qr-text"><b>SCAN TO WRAP YOURS</b>${esc(LINKS.short).replace(/\//g, "/<wbr>")}<br/>100% local &bull; zero cloud</div>
+          ${qr ? `<img src="${qr}" alt="QR code linking to ${esc(LINKS.siteShort)}" />` : ""}
+          <div class="receipt-qr-text"><b>SCAN TO WRAP YOURS</b>${esc(LINKS.siteShort).replace(/\//g, "/<wbr>")}<br/>100% local &bull; zero cloud</div>
         </div>
         <div class="receipt-foot">THANK YOU FOR SURVIVING ${esc(YEAR)}</div>
       </div>
-      <div class="tap-hint" style="animation:none;color:#fde68a;">Hit Share to export this receipt</div>`;
+      ${boardCtaOn() ? `<div class="board-cta">
+        <button type="button" class="board-btn" data-action="board">&#127942; Put me on the ${esc(YEAR)} board</button>
+        <button type="button" class="quiet-link" data-action="export">or export the receipt</button>
+      </div>` : `<div class="tap-hint" style="animation:none;color:#fde68a;">Hit Share to export this receipt</div>`}`;
   }
 
   function slideHTML(slide) {
@@ -2871,7 +2920,7 @@
     ctx.beginPath(); ctx.moveTo(PAD, y); ctx.lineTo(W - PAD, y); ctx.stroke();
     ctx.textBaseline = "top";
     ctx.font = "800 26px " + C_MONO;
-    const right = LINKS.short;
+    const right = LINKS.siteShort;
     const rw = ctx.measureText(right).width;
     ctx.fillStyle = th.accent;
     ctx.textAlign = "right";
@@ -3278,10 +3327,10 @@
       ctx.textAlign = "left";
       y += px(62);
     }
-    // Real, scannable QR code of the repo URL
+    // Real, scannable QR code of the public site (same target as the receipt slide)
     const qrSize = Math.min(px(230), ry + rh - y - px(84));
     if (qrSize > 60) {
-      QR.draw(ctx, LINKS.repo, rx + px(44), y, qrSize, "#141414", "#f8f5ec");
+      QR.draw(ctx, LINKS.site, rx + px(44), y, qrSize, "#141414", "#f8f5ec");
       const tx = rx + px(44) + qrSize + px(24);
       const tw = rx + rw - px(44) - tx;
       ctx.fillStyle = "#111827";
@@ -3289,7 +3338,7 @@
       ctx.fillText(truncateText(ctx, "SCAN TO WRAP YOURS", tw), tx, y + qrSize * 0.2);
       ctx.font = "700 " + px(24) + "px " + C_MONO;
       ctx.fillStyle = "#374151";
-      drawWrapped(ctx, LINKS.short, tx, y + qrSize * 0.2 + px(48), tw, px(32), 2);
+      drawWrapped(ctx, LINKS.siteShort, tx, y + qrSize * 0.2 + px(48), tw, px(32), 2);
       ctx.fillStyle = "#6b7280";
       ctx.font = "600 " + px(20) + "px " + C_MONO;
       ctx.fillText(truncateText(ctx, "100% local • zero cloud", tw), tx, y + qrSize * 0.2 + px(124));
@@ -4649,6 +4698,8 @@
     else if (a === "unwrap-silent") unwrap("silent");
     else if (a === "unwrap-sound") unwrap("sound");
     else if (a === "edit-hook") openHookEditor();
+    else if (a === "board") boardCta();
+    else if (a === "export") openShare();
   });
 
   btnPrev.addEventListener("click", () => { state.unwrapped = true; prevSlide(); });
@@ -4848,6 +4899,41 @@
   const SOCIAL_LABEL = { x: "X", linkedin: "LinkedIn", whatsapp: "WhatsApp", copy: "Copy link" };
   function isTouch() { return !!(window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches); }
   function canPost() { return !!LINKS.leaderboard; }
+
+  // In-frame stamp (every slide): the install command and the public site, nothing from the report.
+  function stampHTML() {
+    return `<b>${esc(LINKS.install)}</b><span aria-hidden="true">&middot;</span><i>${esc(LINKS.siteShort)}</i>`;
+  }
+
+  // "Put me on the board" (receipt + archetype slides): shown when this deck can post, and in demo
+  // decks that know the board (they explain instead of posting). Nothing is fetched until the tap.
+  function boardCtaOn() { return canPost() || (!!DATA.is_demo && !!LINKS.board); }
+  function boardCta() {
+    if (!canPost()) {
+      openShare();
+      showToast("Demo decks don't post. Run " + LINKS.install + " to put yours on the board", 4200);
+      return;
+    }
+    // The tap is the consent: open the Share sheet and post exactly like its "Post to leaderboard"
+    // row (same share-safe payload, unlisted until a choice in the post panel).
+    openShare();
+    if (!existingPost()) postFromSheet();
+    scrollToPostPanel();
+  }
+  function scrollToPostPanel() {
+    const el = $("shareSheet").querySelector(".post-card, .post-mini");
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
+  }
+  async function postFromSheet() {
+    if (shareUi.postBusy) return;
+    shareUi.postBusy = true;
+    shareUi.postErr = "";
+    renderShareSheet();
+    try { await ensurePost(POST_TIMEOUT_MS); } catch (err) { shareUi.postErr = postErrMsg(err); }
+    shareUi.postBusy = false;
+    refreshShareSheet();
+    scrollToPostPanel();
+  }
 
   // Caption for social posts: the safe "Copy caption" text with a single link.
   function socialCaption() {
@@ -5254,13 +5340,7 @@
         if (box) box.hidden = !shareUi.sentOpen;
         t.setAttribute("aria-expanded", shareUi.sentOpen ? "true" : "false");
       } else if (act === "post") {
-        if (shareUi.postBusy) return;
-        shareUi.postBusy = true;
-        shareUi.postErr = "";
-        renderShareSheet();
-        try { await ensurePost(POST_TIMEOUT_MS); } catch (err) { shareUi.postErr = postErrMsg(err); }
-        shareUi.postBusy = false;
-        refreshShareSheet();
+        await postFromSheet();
       } else if (act === "copycard") {
         const prev = existingPost();
         if (prev) await copyText(prev.url, "Card link copied");
@@ -5630,6 +5710,8 @@
   // =========================================================================
 
   $("infoRepo").href = LINKS.repo;
+  $("stageStamp").innerHTML = stampHTML();
+  $("stageStamp").hidden = false;
   if (DATA.is_demo) {
     $("ossLink").href = LINKS.repo;
     $("demoInstall").textContent = LINKS.install;

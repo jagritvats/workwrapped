@@ -295,6 +295,121 @@ mod tests {
     }
 
     #[test]
+    fn every_slide_carries_an_in_frame_stamp_with_fixed_link_text_only() {
+        // A row of its own inside the stage frame, after the slide viewport (so it never sits over
+        // slide content and an OS screenshot of the card includes it).
+        let viewport = STORY_TEMPLATE
+            .find(r#"<div id="slideViewport" class="slide-viewport">"#)
+            .expect("viewport");
+        let stamp = STORY_TEMPLATE
+            .find(r#"<div id="stageStamp" class="stage-stamp" hidden></div>"#)
+            .expect("stamp element");
+        let stage_end = STORY_TEMPLATE.find("</section>").expect("stage end");
+        assert!(
+            viewport < stamp && stamp < stage_end,
+            "stamp is in the frame, under the slide"
+        );
+        let css_at = STORY_TEMPLATE.find("  .stage-stamp {").expect("stamp css");
+        let css = &STORY_TEMPLATE[css_at..css_at + STORY_TEMPLATE[css_at..].find('}').unwrap()];
+        assert!(css.contains("flex: none;") && !css.contains("position: absolute"));
+        assert!(css.contains("pointer-events: none;"), "taps still navigate");
+        assert!(STORY_TEMPLATE.contains("$(\"stageStamp\").innerHTML = stampHTML();"));
+
+        // Install command + public site from LINKS; nothing from the report.
+        let st = js_fn_body("stampHTML");
+        assert!(st.contains("esc(LINKS.install)") && st.contains("esc(LINKS.siteShort)"));
+        for bad in ["DATA", "fin()", "host", "state."] {
+            assert!(!st.contains(bad), "stamp must not use {bad}");
+        }
+        // The site is the configured leaderboard origin (demo decks included), else the repo.
+        assert!(STORY_TEMPLATE.contains("const board = okUrl(l.leaderboard_url) ? String(l.leaderboard_url).trim().replace(/\\/+$/, \"\") : \"\";"));
+        assert!(STORY_TEMPLATE.contains("const site = board || repo;"));
+
+        // The receipt QR (slide and PNG export) points at the same site.
+        let receipt = js_fn_body("receiptHTML");
+        assert!(receipt.contains("QR.dataUrl(LINKS.site, 4)"));
+        assert!(receipt.contains("<b>SCAN TO WRAP YOURS</b>${esc(LINKS.siteShort)"));
+        let paper = js_fn_body("cvReceiptPaper");
+        assert!(paper.contains("QR.draw(ctx, LINKS.site, "));
+        assert!(paper.contains("drawWrapped(ctx, LINKS.siteShort, "));
+    }
+
+    #[test]
+    fn receipt_ends_with_a_board_cta_wired_to_the_existing_post_flow() {
+        let receipt = js_fn_body("receiptHTML");
+        let cta = receipt
+            .find("${boardCtaOn() ? `<div class=\"board-cta\">")
+            .expect("board CTA on the receipt");
+        let btn = receipt
+            .find("data-action=\"board\">&#127942; Put me on the ${esc(YEAR)} board</button>")
+            .expect("primary board button");
+        let export = receipt
+            .find("data-action=\"export\">or export the receipt</button>")
+            .expect("secondary export link");
+        assert!(cta < btn && btn < export);
+        // Leaderboard disabled: the old export hint instead.
+        let hint = receipt
+            .find("Hit Share to export this receipt")
+            .expect("export hint fallback");
+        assert!(export < hint);
+        // A smaller one on the archetype slide.
+        assert!(js_fn_body("archetypeHTML").contains(
+            "${boardCtaOn() ? `<button type=\"button\" class=\"board-btn mini\" data-action=\"board\">&#127942; Put me on the board</button>` : \"\"}"
+        ));
+        // Shown when this deck can post, or in demo decks that know the board; hidden when the
+        // leaderboard URL is empty (LINKS.leaderboard and LINKS.board both "").
+        assert!(STORY_TEMPLATE.contains(
+            "function boardCtaOn() { return canPost() || (!!DATA.is_demo && !!LINKS.board); }"
+        ));
+
+        assert!(STORY_TEMPLATE.contains("else if (a === \"board\") boardCta();"));
+        assert!(STORY_TEMPLATE.contains("else if (a === \"export\") openShare();"));
+        let tap = js_fn_body("boardCta");
+        // Demo decks explain instead of posting (and return before any post).
+        let demo = tap.find("if (!canPost()) {").expect("demo branch");
+        assert!(tap.contains(
+            "Demo decks don't post. Run \" + LINKS.install + \" to put yours on the board"
+        ));
+        let ret = tap.find("return;").expect("demo returns");
+        // The tap is the consent: the same post as the sheet's "Post to leaderboard" row.
+        let post = tap
+            .find("if (!existingPost()) postFromSheet();")
+            .expect("posts via the sheet flow");
+        assert!(demo < ret && ret < post);
+        assert!(tap.contains("openShare();"));
+        let flow = js_fn_body("postFromSheet");
+        assert!(flow.contains("try { await ensurePost(POST_TIMEOUT_MS); } catch (err) { shareUi.postErr = postErrMsg(err); }"));
+        assert!(!flow.contains("fetch(") && !flow.contains("sharePayload"));
+        assert!(STORY_TEMPLATE
+            .contains("} else if (act === \"post\") {\n        await postFromSheet();"));
+        assert_eq!(
+            STORY_TEMPLATE
+                .matches("await ensurePost(POST_TIMEOUT_MS)")
+                .count(),
+            1,
+            "one copy of the explicit-post code"
+        );
+
+        // Nothing is fetched before the tap: rendering the slides/stamp never touches the network,
+        // and boardCta() only runs from the click handler.
+        for f in ["receiptHTML", "archetypeHTML", "stampHTML"] {
+            let body = js_fn_body(f);
+            for bad in [
+                "fetch(",
+                "ensurePost",
+                "postCard",
+                "ensureRank",
+                "postFromSheet",
+                "boardCta()",
+            ] {
+                assert!(!body.contains(bad), "{f} must not call {bad}");
+            }
+        }
+        assert_eq!(STORY_TEMPLATE.matches("boardCta();").count(), 1);
+        assert_eq!(STORY_TEMPLATE.matches("postFromSheet();").count(), 2);
+    }
+
+    #[test]
     fn receipt_rows_never_clip_the_value() {
         // label (shrinks, ellipsizes) · leader (flexes) · value (never shrinks).
         assert!(STORY_TEMPLATE.contains(".receipt-line-v { font-weight: 900; color: #111827; flex: none; white-space: nowrap; }"));

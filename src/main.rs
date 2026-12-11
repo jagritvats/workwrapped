@@ -370,6 +370,9 @@ fn render_recap(report: &WrappedReport, deck: Option<&Path>, color: bool) -> Str
     }
     if let Some(path) = deck {
         out.push_str(&format!("\n  {d}Story deck:{r} {b}{}{r}\n", path.display()));
+        if let Some(nudge) = workwrapped::summary::board_nudge(report) {
+            out.push_str(&format!("  {b}{a}{nudge}{r}\n"));
+        }
     }
     out.push_str(&format!(
         "  {d}Full terminal recap:{r} workwrapped --summary   {d}Custom cover line:{r} workwrapped hooks\n\n"

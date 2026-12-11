@@ -1,6 +1,6 @@
 {
   "name": "workwrapped",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "Your developer year, wrapped. A 100% local year-in-review of your laptop, coding agents (Claude Code, Codex, Gemini), git graveyard and hardware logs. Just run: npx workwrapped",
   "keywords": [
     "wrapped",
@@ -34,11 +34,11 @@
     "node": ">=16"
   },
   "optionalDependencies": {
-    "@jagritvats/workwrapped-win32-x64": "0.2.5",
-    "workwrapped-win32-arm64": "0.2.5",
-    "workwrapped-linux-x64": "0.2.5",
-    "workwrapped-linux-arm64": "0.2.5",
-    "workwrapped-darwin-x64": "0.2.5",
-    "workwrapped-darwin-arm64": "0.2.5"
+    "@jagritvats/workwrapped-win32-x64": "0.2.6",
+    "workwrapped-win32-arm64": "0.2.6",
+    "workwrapped-linux-x64": "0.2.6",
+    "workwrapped-linux-arm64": "0.2.6",
+    "workwrapped-darwin-x64": "0.2.6",
+    "workwrapped-darwin-arm64": "0.2.6"
   }
 }

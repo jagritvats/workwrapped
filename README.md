@@ -60,7 +60,7 @@ curl -fsSL https://raw.githubusercontent.com/jagritvats/workwrapped/main/install
 irm https://raw.githubusercontent.com/jagritvats/workwrapped/main/install.ps1 | iex
 ```
 
-Both scripts install a single binary (`~/.local/bin` or `%LOCALAPPDATA%\Programs\workwrapped`) after checking its SHA-256. Pin a version with `WORKWRAPPED_VERSION=v0.2.5` (or `0.2.1`). If the checksum can't be downloaded the install aborts; set `WORKWRAPPED_SKIP_CHECKSUM=1` to override.
+Both scripts install a single binary (`~/.local/bin` or `%LOCALAPPDATA%\Programs\workwrapped`) after checking its SHA-256. Pin a version with `WORKWRAPPED_VERSION=v0.2.6` (or `0.2.1`). If the checksum can't be downloaded the install aborts; set `WORKWRAPPED_SKIP_CHECKSUM=1` to override.
 
 Or grab a binary straight from [Releases](https://github.com/jagritvats/workwrapped/releases/latest): `workwrapped-<target>` for `x86_64-pc-windows-msvc.exe`, `aarch64-pc-windows-msvc.exe`, `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`, `x86_64-apple-darwin` and `aarch64-apple-darwin`, each with a `.sha256` (plus `SHA256SUMS.txt` for all of them). Rename it to `workwrapped`, `chmod +x` it and put it on your `PATH`.
 

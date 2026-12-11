@@ -253,8 +253,20 @@ fn render_summary_raw(report: &WrappedReport, no_color: bool) -> String {
     write_act4(&mut out, &p, report);
     write_finale(&mut out, &p, report);
     write_share(&mut out, &p, report);
+    if let Some(nudge) = board_nudge(report) {
+        let _ = writeln!(out, "\n  {}{}{}{}", p.bold, p.gold, nudge, p.reset);
+    }
 
     out
+}
+
+/// Closing nudge towards the leaderboard. Fixed text: no URL, nothing from the report.
+pub const BOARD_NUDGE: &str = "→ Put it on the board: open the deck → 🏆 on the last slide";
+
+/// The board nudge, only for reports whose deck can post (a leaderboard is configured and it is
+/// not a demo; demo decks don't post).
+pub fn board_nudge(report: &WrappedReport) -> Option<&'static str> {
+    (!report.is_demo && !report.links.leaderboard_url.trim().is_empty()).then_some(BOARD_NUDGE)
 }
 
 fn write_header(out: &mut String, p: &Palette, report: &WrappedReport) {
@@ -1379,6 +1391,39 @@ mod tests {
         assert!(s.contains("no prompts this year"));
         assert!(!s.contains("Sycophancy"));
         assert!(!s.contains("Zombie MCP"));
+    }
+
+    #[test]
+    fn recap_ends_with_a_board_nudge_only_when_the_deck_can_post() {
+        let mut report = sample_report();
+        // Finalize first so render_summary doesn't re-finalize (which resets the links).
+        finalize_report(&mut report, None);
+        report.is_demo = false;
+        report.links.leaderboard_url = "https://wrapped.crossroom.dev".into();
+        for color in [false, true] {
+            let s = render_summary(&report, !color);
+            let last = s.trim_end().lines().last().expect("a last line");
+            assert!(
+                last.contains(BOARD_NUDGE),
+                "nudge closes the recap: {last:?}"
+            );
+            // Survives strip_untrusted_controls (only SGR colour codes around it).
+            assert_eq!(strip_untrusted_controls(&s), s);
+        }
+        let plain = render_summary(&report, true);
+        let line = plain.trim_end().lines().last().unwrap();
+        assert!(!line.contains('\x1b'));
+        assert!(line.chars().count() < 80, "fits 80 columns: {line:?}");
+        assert!(!line.contains("http") && !line.contains("crossroom"));
+        assert!(!BOARD_NUDGE.contains(&report.host_name));
+
+        // No leaderboard configured, or a demo report (demo decks don't post): no nudge.
+        let mut off = report.clone();
+        off.links.leaderboard_url = String::new();
+        assert!(!render_summary(&off, true).contains(BOARD_NUDGE));
+        let mut demo = report.clone();
+        demo.is_demo = true;
+        assert!(!render_summary(&demo, true).contains(BOARD_NUDGE));
     }
 
     #[test]
